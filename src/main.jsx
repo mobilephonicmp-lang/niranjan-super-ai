@@ -24,6 +24,7 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [language, setLanguage] = useState("मराठी");
   const [entryType, setEntryType] = useState("विक्री");
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [party, setParty] = useState("");
   const [invoice, setInvoice] = useState("");
   const [item, setItem] = useState("");
@@ -70,6 +71,31 @@ function App() {
   const salesTotal = salesRows.reduce((sum, row) => sum + Number(row.total || 0), 0);
   const purchaseTotal = purchaseRows.reduce((sum, row) => sum + Number(row.total || 0), 0);
   const salesGST = salesRows.reduce((sum, row) => sum + Number(row.gst || 0), 0);
+  const selectedInvoice = salesRows.find(row => String(row.id) === selectedInvoiceId) || salesRows[0] || null;
+
+  function escapeInvoiceText(value) {
+    return String(value ?? "").replace(/[&<>"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char]));
+  }
+
+  function printInvoice() {
+    if (!selectedInvoice) {
+      setNotice("PDF बिल तयार करण्यासाठी आधी विक्रीची नोंद जतन करा.");
+      return;
+    }
+    const row = selectedInvoice;
+    const popup = window.open("", "_blank", "width=850,height=900");
+    if (!popup) {
+      setNotice("PDF विंडो उघडली नाही. ब्राउझरमध्ये pop-up परवानगी द्या.");
+      return;
+    }
+    const money = value => "₹" + Number(value || 0).toFixed(2);
+    const invoiceNo = row.invoice || ("SALE-" + String(row.id).slice(-6));
+    popup.document.write(`<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invoice ${escapeInvoiceText(invoiceNo)}</title><style>
+      *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172536;margin:0;padding:28px;background:#fff}.sheet{max-width:760px;margin:auto;border:1px solid #cbd5e1;padding:28px}.top{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #1d5d91;padding-bottom:18px}.brand{font-size:23px;font-weight:800;color:#14558a}.muted{color:#64748b;font-size:12px;line-height:1.6}.tag{font-size:22px;font-weight:800;text-align:right}.meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0}.box{background:#f5f8fb;padding:13px;border:1px solid #dbe4ed;border-radius:8px}.label{font-size:11px;color:#64748b;margin-bottom:5px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #cbd5e1;padding:11px;text-align:left;font-size:13px}th{background:#edf4fa}.num{text-align:right}.totals{width:300px;margin:16px 0 0 auto}.totals div{display:flex;justify-content:space-between;padding:7px 0}.grand{font-size:18px;font-weight:800;border-top:2px solid #1d5d91;margin-top:5px;padding-top:12px!important}.note{margin-top:26px;padding-top:12px;border-top:1px solid #cbd5e1}.actions{text-align:center;margin:20px}.actions button{padding:11px 18px;background:#14558a;color:#fff;border:0;border-radius:8px;font-size:15px}@media print{body{padding:0}.sheet{border:0;max-width:none}.actions{display:none}}@media(max-width:560px){body{padding:8px}.sheet{padding:14px}.top{flex-direction:column}.tag{text-align:left}.meta{grid-template-columns:1fr}}
+      </style></head><body><div class="sheet"><div class="top"><div><div class="brand">NIRANJAN SUPER AI</div><div class="muted">व्यवसायाचे नाव / पत्ता / GSTIN येथे भरणे बाकी</div></div><div class="tag">विक्री बिल<br><span class="muted">TAX INVOICE DRAFT</span></div></div><div class="meta"><div class="box"><div class="label">ग्राहकाचे नाव</div><strong>${escapeInvoiceText(row.party)}</strong></div><div class="box"><div class="label">बिल क्रमांक / दिनांक</div><strong>${escapeInvoiceText(invoiceNo)}</strong><div class="muted">${escapeInvoiceText(row.date || "")}</div></div></div><table><thead><tr><th>वस्तू / सेवा</th><th class="num">प्रमाण</th><th class="num">दर</th><th class="num">GST दर</th><th class="num">एकूण</th></tr></thead><tbody><tr><td>${escapeInvoiceText(row.item)}</td><td class="num">${escapeInvoiceText(row.quantity)}</td><td class="num">${money(row.rate)}</td><td class="num">${escapeInvoiceText(row.gstRate)}%</td><td class="num">${money(row.total)}</td></tr></tbody></table><div class="totals"><div><span>करपात्र रक्कम</span><strong>${money(row.taxable)}</strong></div><div><span>GST</span><strong>${money(row.gst)}</strong></div><div class="grand"><span>एकूण देय</span><span>${money(row.total)}</span></div></div><div class="note muted">टीप: हा प्राथमिक बिल मसुदा आहे. अधिकृत GST Tax Invoice म्हणून वापरण्यापूर्वी विक्रेत्याचे कायदेशीर नाव, पूर्ण पत्ता, GSTIN, ग्राहकाचा पत्ता/GSTIN, HSN/SAC, CGST/SGST किंवा IGST विभागणी, place of supply आणि लागू नियम तपासून भरा. या प्रणालीतील GST गणना प्राथमिक आहे.</div></div><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div><script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
+    popup.document.close();
+    setNotice("बिल उघडले आहे. Print पर्यायात Save as PDF निवडा.");
+  }
   const purchaseGST = purchaseRows.reduce((sum, row) => sum + Number(row.gst || 0), 0);
   function savePayment(e) {
     e.preventDefault();
@@ -241,6 +267,17 @@ function App() {
           <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>महत्त्वाचे: या पहिल्या टप्प्यात नोंदी फक्त याच मोबाईलच्या या ब्राउझरमध्ये साठवल्या जातात. ब्राउझरचा डेटा साफ केल्यास नोंदी नष्ट होऊ शकतात. क्लाउड बॅकअप, स्टॉक, पार्टी लेजर आणि GST रिपोर्ट पुढे जोडायचे आहेत.</p>
         </section>
         <section style={{ ...styles.panel, marginBottom: "24px" }}>
+        <section style={{ ...styles.panel, marginBottom: "24px" }}>
+          <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>🧾 PDF विक्री बिल तयार करा</h2>
+          <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 14px" }}>जतन केलेल्या विक्री नोंदीमधून बिलाचा मसुदा तयार करा आणि Print मधून Save as PDF निवडा.</p>
+          {salesRows.length === 0 ? <p style={styles.muted}>PDF बिल तयार करण्यासाठी आधी Sale-Purchase विभागात विक्रीची नोंद जतन करा.</p> : <>
+            <label style={{ color: "#b8d4e8", fontSize: "12px" }}>विक्रीची नोंद निवडा<select value={selectedInvoice ? String(selectedInvoice.id) : ""} onChange={e => setSelectedInvoiceId(e.target.value)} style={fieldStyle}>{salesRows.map(row => <option key={row.id} value={String(row.id)}>{row.invoice || ("SALE-" + String(row.id).slice(-6))} · {row.party} · ₹{Number(row.total).toFixed(2)} · {row.date}</option>)}</select></label>
+            {selectedInvoice && <div style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "12px", padding: "13px", marginTop: "12px" }}><strong>{selectedInvoice.party}</strong><div style={{ ...styles.muted, fontSize: "12px", marginTop: "5px" }}>{selectedInvoice.item} · प्रमाण {selectedInvoice.quantity} · GST {selectedInvoice.gstRate}%</div><div style={{ fontSize: "18px", fontWeight: 800, marginTop: "8px" }}>एकूण: ₹{Number(selectedInvoice.total).toFixed(2)}</div></div>}
+            <button type="button" onClick={printInvoice} style={{ ...styles.button, width: "100%", marginTop: "12px" }}>⬇️ बिल Print / Save as PDF</button>
+          </>}
+          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>महत्त्वाचे: हे प्राथमिक बिल मसुदा आहे; विक्रेत्याचे कायदेशीर नाव, पत्ता, GSTIN, HSN/SAC आणि योग्य CGST/SGST/IGST तपशील भरल्याशिवाय अधिकृत GST Tax Invoice म्हणून वापरू नका. PDF तयार करण्यासाठी मोबाईलच्या Print मेनूमध्ये Save as PDF निवडा.</p>
+        </section>
+
           <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>👥 ग्राहक आणि पुरवठादार खाते (Party Ledger)</h2>
           <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 14px" }}>प्रत्येक पार्टीच्या नावानुसार विक्री आणि खरेदीचे एकत्रित व्यवहार येथे दिसतील.</p>
           {partyLedger.length === 0 ? <p style={styles.muted}>खाते तयार होण्यासाठी आधी विक्री किंवा खरेदीची नोंद जतन करा.</p> : <div style={{ display: "grid", gap: "10px" }}>
