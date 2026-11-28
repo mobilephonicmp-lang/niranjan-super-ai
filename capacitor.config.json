@@ -1,0 +1,13 @@
+{
+  "appId": "com.niranjan.superai",
+  "appName": "NIRANJAN SUPER AI",
+  "webDir": "dist",
+  "server": {
+    "url": "https://niranjan-super-ai-mobile-phonic.vercel.app",
+    "cleartext": false,
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
