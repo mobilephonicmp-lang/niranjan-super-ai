@@ -20,6 +20,8 @@ function App() {
   const [message, setMessage] = useState("");
   const [active, setActive] = useState("सर्व Agents");
   const [notice, setNotice] = useState("");
+  const [reply, setReply] = useState("");
+  const [loading, setLoading] = useState(false);
   const [language, setLanguage] = useState("मराठी");
 
   const visibleAgents = useMemo(() => {
@@ -34,13 +36,30 @@ function App() {
     document.getElementById("command-box")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
-  function submitCommand(e) {
+  async function submitCommand(e) {
     e.preventDefault();
     if (!message.trim()) {
       setNotice("कृपया आधी तुमचे काम लिहा.");
       return;
     }
-    setNotice("सूचना तयार आहे. प्रत्यक्ष AI उत्तरांसाठी पुढील टप्प्यात सुरक्षित AI API जोडणे आवश्यक आहे. सध्या कोणतीही सूचना बाहेरील सेवेकडे पाठवलेली नाही.");
+    setLoading(true);
+    setReply("");
+    setNotice("AI कडून उत्तर घेत आहोत...");
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, language })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "AI सेवा सध्या उपलब्ध नाही.");
+      setReply(data.reply || "उत्तर मिळाले नाही.");
+      setNotice("AI उत्तर तयार झाले. GST रिटर्न भरण्यापूर्वी आकडे व माहिती तपासा.");
+    } catch (error) {
+      setNotice(error.message || "AI जोडणी सध्या उपलब्ध नाही.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   const styles = {
@@ -86,11 +105,12 @@ function App() {
           <form onSubmit={submitCommand}>
             <textarea value={message} onChange={e => setMessage(e.target.value)} placeholder="उदा. ऑक्टोबर महिन्याचा GST हिशोब तयार करायचा आहे..." rows={4} style={{ width: "100%", boxSizing: "border-box", marginTop: "16px", padding: "14px", borderRadius: "12px", border: "1px solid #315879", background: "#071b2e", color: "white", fontSize: "15px", resize: "vertical", outline: "none" }} />
             <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", marginTop: "11px" }}>
-              <button type="submit" style={styles.button}>➤ काम सुरू करा</button>
+              <button type="submit" disabled={loading} style={{ ...styles.button, opacity: loading ? 0.65 : 1 }}>{loading ? "उत्तर येत आहे..." : "➤ काम सुरू करा"}</button>
               <button type="button" onClick={() => { setMessage(""); setNotice(""); }} style={{ ...styles.button, background: "#25435e" }}>Clear</button>
             </div>
           </form>
           {notice && <div role="status" style={{ marginTop: "12px", padding: "11px 13px", borderRadius: "10px", background: "#0a263d", border: "1px solid #315879", color: "#c5e5ff", fontSize: "13px", lineHeight: 1.5 }}>{notice}</div>}
+          {reply && <div style={{ marginTop: "14px", padding: "15px", borderRadius: "12px", background: "#071b2e", border: "1px solid #3b7094", color: "#f1f7ff", fontSize: "14px", lineHeight: 1.7, whiteSpace: "pre-wrap" }}><strong style={{ display: "block", color: "#73c9ff", marginBottom: "8px" }}>🤖 NIRANJAN SUPER AI चे उत्तर</strong>{reply}</div>}
         </section>
 
         <section style={{ marginBottom: "24px" }}>
