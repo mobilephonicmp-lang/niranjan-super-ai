@@ -92,6 +92,8 @@ function App() {
     }
   }
 
+  const fieldStyle = { display: "block", width: "100%", boxSizing: "border-box", marginTop: "6px", padding: "11px", borderRadius: "9px", border: "1px solid #315879", background: "#071b2e", color: "white", fontSize: "14px" };
+
   const styles = {
     page: { minHeight: "100vh", background: "radial-gradient(circle at 80% 0%, #153a5b 0, #08182a 38%, #06111f 100%)", color: "#f4f8ff", fontFamily: "Arial, sans-serif", padding: "18px", boxSizing: "border-box" },
     wrap: { maxWidth: "1080px", margin: "0 auto" },
@@ -143,6 +145,33 @@ function App() {
           {reply && <div style={{ marginTop: "14px", padding: "15px", borderRadius: "12px", background: "#071b2e", border: "1px solid #3b7094", color: "#f1f7ff", fontSize: "14px", lineHeight: 1.7, whiteSpace: "pre-wrap" }}><strong style={{ display: "block", color: "#73c9ff", marginBottom: "8px" }}>🤖 NIRANJAN SUPER AI चे उत्तर</strong>{reply}</div>}
         </section>
 
+
+        <section style={{ ...styles.panel, marginBottom: "24px" }}>
+          <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>📒 Sale-Purchase आणि Accounting</h2>
+          <p style={{ ...styles.muted, fontSize: "13px", margin: "0 0 14px" }}>विक्री किंवा खरेदीची नोंद करा. रक्कम आणि GST आपोआप मोजले जातील.</p>
+          <form onSubmit={saveTransaction}>
+            <div style={{ display: "flex", gap: "8px", marginBottom: "12px" }}>
+              {["विक्री", "खरेदी"].map(type => <button key={type} type="button" onClick={() => setEntryType(type)} style={{ ...styles.button, flex: 1, background: entryType === type ? "#176fc0" : "#25435e" }}>{type}</button>)}
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: "10px" }}>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पार्टीचे नाव<input required value={party} onChange={e => setParty(e.target.value)} placeholder="ग्राहक / पुरवठादार" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>बिल क्रमांक<input value={invoice} onChange={e => setInvoice(e.target.value)} placeholder="ऐच्छिक" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>दिनांक<input required type="date" value={entryDate} onChange={e => setEntryDate(e.target.value)} style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>वस्तू / सेवा<input required value={item} onChange={e => setItem(e.target.value)} placeholder="वस्तूचे नाव" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>प्रमाण<input required type="number" min="0.001" step="0.001" value={quantity} onChange={e => setQuantity(e.target.value)} style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>दर (₹)<input required type="number" min="0" step="0.01" value={rate} onChange={e => setRate(e.target.value)} placeholder="उदा. 100" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>GST दर<select value={gstRate} onChange={e => setGstRate(e.target.value)} style={fieldStyle}><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select></label>
+            </div>
+            <div style={{ background: "#081f34", border: "1px solid #315879", borderRadius: "12px", padding: "13px", marginTop: "13px", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
+              <span>करपात्र: ₹{taxableAmount.toFixed(2)}</span><span>GST: ₹{gstAmount.toFixed(2)}</span><strong>एकूण: ₹{grandTotal.toFixed(2)}</strong>
+            </div>
+            <button type="submit" style={{ ...styles.button, marginTop: "12px", width: "100%" }}>＋ नोंद जतन करा</button>
+          </form>
+          <div style={{ marginTop: "18px" }}><h3 style={{ fontSize: "16px" }}>अलीकडील नोंदी ({transactions.length})</h3>
+            {transactions.length === 0 ? <p style={styles.muted}>अजून नोंदी नाहीत. पहिली विक्री किंवा खरेदी नोंदवा.</p> : transactions.slice(0, 30).map(row => <div key={row.id} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "10px", padding: "11px", marginTop: "8px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}><div><strong>{row.type} · {row.party}</strong><div style={{ ...styles.muted, fontSize: "12px" }}>{row.date} · {row.item} · प्रमाण {row.quantity}{row.invoice ? " · बिल " + row.invoice : ""}</div></div><div><strong>₹{Number(row.total).toFixed(2)}</strong> <button type="button" onClick={() => deleteTransaction(row.id)} style={{ background: "#482b34", color: "#ffd8dc", border: "1px solid #74454b", borderRadius: "7px", padding: "6px" }}>हटवा</button></div></div>)}
+          </div>
+          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>महत्त्वाचे: या पहिल्या टप्प्यात नोंदी फक्त याच मोबाईलच्या या ब्राउझरमध्ये साठवल्या जातात. ब्राउझरचा डेटा साफ केल्यास नोंदी नष्ट होऊ शकतात. क्लाउड बॅकअप, स्टॉक, पार्टी लेजर आणि GST रिपोर्ट पुढे जोडायचे आहेत.</p>
+        </section>
         <section style={{ marginBottom: "24px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: "10px", flexWrap: "wrap", marginBottom: "13px" }}>
             <div><h2 style={{ margin: "0 0 5px", fontSize: "21px" }}>तुमचे AI विभाग</h2><p style={{ ...styles.muted, margin: 0, fontSize: "13px" }}>कामानुसार विभाग निवडा.</p></div>
