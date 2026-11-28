@@ -8,7 +8,7 @@ const agents = [
   { icon: "📊", name: "Excel Agent", desc: "Excel, रिपोर्ट आणि Data Analysis", prompt: "माझ्या डेटावर Excel रिपोर्ट तयार करा" },
   { icon: "📄", name: "PDF & Documents", desc: "PDF, Word आणि कागदपत्रे", prompt: "माझे कागदपत्र तयार करा" },
   { icon: "📽️", name: "PPT Agent", desc: "प्रेझेंटेशन आणि स्लाइड्स", prompt: "माझे Presentation तयार करा" },
-  { icon: "🎨", name: "Design Agent", desc: "Logo, Brand आणि जाहिरात डिझाइन", prompt: "माझ्या व्यवसायासाठी डिझाइन तयार करा" },
+  { icon: "🎨", name: "Design Agent", desc: "नावावरून Logo संकल्पना, रंग, लेआउट आणि इमेज-जनरेशन Prompt", prompt: "माझ्या दिलेल्या नावावरून लोगोची संकल्पना, रंगसंगती, फॉन्ट, लेआउट आणि प्रतिमा तयार करण्यासाठी स्पष्ट Prompt तयार करा. नाव: [तुमचे नाव येथे लिहा]. लक्षात ठेवा: सध्या हा विभाग डिझाइनची कल्पना आणि Prompt देतो; वेबसाइटमध्ये थेट इमेज रेंडरिंग जोडलेले नाही." },
   { icon: "🎬", name: "Video Agent", desc: "व्हिडिओ आणि जाहिरात संकल्पना", prompt: "माझ्यासाठी जाहिरात व्हिडिओची योजना करा" },
   { icon: "📱", name: "Social Media", desc: "Instagram पोस्ट आणि मार्केटिंग", prompt: "माझ्या व्यवसायासाठी Instagram पोस्ट तयार करा" },
   { icon: "🌐", name: "Website Agent", desc: "वेबसाइट आणि वेब अॅप विकास", prompt: "माझ्यासाठी वेबसाइट तयार करा" },
@@ -241,8 +241,8 @@ function App() {
   function saveContact(e) {
     e.preventDefault();
     if (!contactName.trim()) { setNotice("ग्राहक / पुरवठादाराचे नाव भरा."); return; }
-    setContacts(prev => [{ id: Date.now(), name: contactName.trim(), type: contactType, phone: contactPhone.trim(), address: contactAddress.trim(), gstin: contactGstin.trim().toUpperCase() }, ...prev.filter(c => c.name.toLowerCase() !== contactName.trim().toLowerCase())]);
-    setContactName(""); setContactPhone(""); setContactAddress(""); setContactGstin("");
+    setContacts(prev => [{ id: Date.now(), name: contactName.trim(), type: contactType, phone: contactPhone.trim(), address: contactAddress.trim(), gstin: contactGstin.trim().toUpperCase(), state: contactState.trim() }, ...prev.filter(c => c.name.toLowerCase() !== contactName.trim().toLowerCase())]);
+    setContactName(""); setContactPhone(""); setContactAddress(""); setContactGstin(""); setContactState("");
     setNotice("ग्राहक / पुरवठादार माहिती जतन झाली.");
   }
   function deleteAccount(id) { if (window.confirm("हे खाते हटवायचे आहे का? जुन्या पेमेंट नोंदी कायम राहतील.")) setAccounts(prev => prev.filter(a => a.id !== id)); }
@@ -351,8 +351,8 @@ function App() {
       setNotice("डाउनलोड करण्यासाठी अजून नोंदी नाहीत.");
       return;
     }
-    const columns = ["प्रकार", "दिनांक", "पार्टी", "बिल क्रमांक", "वस्तू", "प्रमाण", "दर", "GST दर", "करपात्र रक्कम", "GST रक्कम", "एकूण"];
-    const rows = transactions.map(row => [row.type, row.date, row.party, row.invoice, row.item, row.quantity, row.rate, row.gstRate + "%", row.taxable, row.gst, row.total]);
+    const columns = ["प्रकार", "दिनांक", "पार्टी", "पार्टी GSTIN", "पुरवठ्याचे ठिकाण", "बिल क्रमांक", "वस्तू", "HSN/SAC", "प्रमाण", "युनिट", "दर", "GST दर", "कर प्रकार", "करपात्र रक्कम", "GST रक्कम", "CGST", "SGST", "IGST", "एकूण"];
+    const rows = transactions.map(row => [row.type, row.date, row.party, row.partyGSTIN, row.placeOfSupply, row.invoice, row.item, row.hsn, row.quantity, row.unit, row.rate, row.gstRate + "%", row.taxType, row.taxable, row.gst, row.cgst, row.sgst, row.igst, row.total]);
     const csv = [columns, ...rows].map(line => line.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
     const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
