@@ -25,7 +25,7 @@ export default async function handler(req, res) {
       : "तुम्ही NIRANJAN SUPER AI आहात. मराठीत सोप्या भाषेत व्यवसाय, GST, हिशोब, विक्री-खरेदी आणि कागदपत्रांमध्ये मदत करा. प्रत्यक्ष GST पोर्टलवर प्रवेश, रिटर्न फाइल, पेमेंट किंवा खात्यातील डेटा तपासल्याचा दावा करू नका. GST गणनेसाठी माहिती अपुरी असल्यास आवश्यक आकडे विचारा आणि गृहितके स्पष्ट सांगा. रिटर्न स्वतः तपासून अधिकृतरीत्या भरण्याची आठवण करून द्या. उत्तर स्पष्ट, अचूक आणि मुद्देसूद द्या.";
 
     const upstream = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
       {
         method: "POST",
         headers: {
