@@ -37,6 +37,18 @@ function App() {
     catch { return []; }
   });
   useEffect(() => { localStorage.setItem("niranjan_expenses", JSON.stringify(expenses)); }, [expenses]);
+  const [accounts, setAccounts] = useState(() => { try { return JSON.parse(localStorage.getItem("niranjan_accounts") || "[]"); } catch { return []; } });
+  useEffect(() => { localStorage.setItem("niranjan_accounts", JSON.stringify(accounts)); }, [accounts]);
+  const [accountName, setAccountName] = useState("");
+  const [accountType, setAccountType] = useState("बँक");
+  const [accountOpening, setAccountOpening] = useState("0");
+  const [contactName, setContactName] = useState("");
+  const [contactType, setContactType] = useState("ग्राहक");
+  const [contactPhone, setContactPhone] = useState("");
+  const [contactAddress, setContactAddress] = useState("");
+  const [contactGstin, setContactGstin] = useState("");
+  const [contacts, setContacts] = useState(() => { try { return JSON.parse(localStorage.getItem("niranjan_contacts") || "[]"); } catch { return []; } });
+  useEffect(() => { localStorage.setItem("niranjan_contacts", JSON.stringify(contacts)); }, [contacts]);
   const [party, setParty] = useState("");
   const [invoice, setInvoice] = useState("");
   const [item, setItem] = useState("");
@@ -48,6 +60,7 @@ function App() {
   const [paymentType, setPaymentType] = useState("ग्राहकाकडून मिळाले");
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMode, setPaymentMode] = useState("UPI");
+  const [paymentAccount, setPaymentAccount] = useState("Cash");
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
   const [paymentNote, setPaymentNote] = useState("");
   const [payments, setPayments] = useState(() => {
@@ -156,7 +169,7 @@ function App() {
     if (window.confirm("हा खर्च हटवायचा आहे का?")) setExpenses(prev => prev.filter(row => row.id !== id));
   }
   function exportFullBackup() {
-    const backup = { app: "NIRANJAN SUPER AI", version: 1, exportedAt: new Date().toISOString(), transactions, payments, expenses };
+    const backup = { app: "NIRANJAN SUPER AI", version: 2, exportedAt: new Date().toISOString(), transactions, payments, expenses, accounts, contacts };
     const blob = new Blob(["\uFEFF" + JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -169,14 +182,16 @@ function App() {
     if (!file) return;
     try {
       const backup = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
-      if (backup?.app !== "NIRANJAN SUPER AI" || !Array.isArray(backup.transactions) || !Array.isArray(backup.payments) || !Array.isArray(backup.expenses)) {
+      if (backup?.app !== "NIRANJAN SUPER AI" || !Array.isArray(backup.transactions) || !Array.isArray(backup.payments) || !Array.isArray(backup.expenses) || (backup.accounts !== undefined && !Array.isArray(backup.accounts)) || (backup.contacts !== undefined && !Array.isArray(backup.contacts))) {
         throw new Error("ही NIRANJAN SUPER AI ची योग्य बॅकअप फाइल नाही.");
       }
       if (!window.confirm("बॅकअपमधील नोंदी सध्याच्या नोंदींच्या जागी आणायच्या आहेत का? आधीचा डेटा बदलला जाईल.")) return;
       setTransactions(backup.transactions);
       setPayments(backup.payments);
       setExpenses(backup.expenses);
-      setNotice("बॅकअपमधील विक्री, खरेदी, पेमेंट आणि खर्च नोंदी परत आणल्या.");
+      setAccounts(backup.accounts || []);
+      setContacts(backup.contacts || []);
+      setNotice("बॅकअपमधील विक्री, खरेदी, पेमेंट, खर्च, बँक खाती आणि पार्टी माहिती परत आणली.");
     } catch (error) {
       setNotice(error.message || "बॅकअप फाइल वाचता आली नाही.");
     } finally {
@@ -184,13 +199,33 @@ function App() {
     }
   }
 
+  function saveAccount(e) {
+    e.preventDefault();
+    if (!accountName.trim() || accounts.some(a => a.name.toLowerCase() === accountName.trim().toLowerCase())) {
+      setNotice("खात्याचे नाव भरा. हे नाव आधीपासून असल्यास वेगळे नाव द्या.");
+      return;
+    }
+    setAccounts(prev => [...prev, { id: Date.now(), name: accountName.trim(), type: accountType, opening: Number(accountOpening) || 0 }]);
+    setAccountName(""); setAccountOpening("0");
+    setNotice("खाते जतन झाले.");
+  }
+  function saveContact(e) {
+    e.preventDefault();
+    if (!contactName.trim()) { setNotice("ग्राहक / पुरवठादाराचे नाव भरा."); return; }
+    setContacts(prev => [{ id: Date.now(), name: contactName.trim(), type: contactType, phone: contactPhone.trim(), address: contactAddress.trim(), gstin: contactGstin.trim().toUpperCase() }, ...prev.filter(c => c.name.toLowerCase() !== contactName.trim().toLowerCase())]);
+    setContactName(""); setContactPhone(""); setContactAddress(""); setContactGstin("");
+    setNotice("ग्राहक / पुरवठादार माहिती जतन झाली.");
+  }
+  function deleteAccount(id) { if (window.confirm("हे खाते हटवायचे आहे का? जुन्या पेमेंट नोंदी कायम राहतील.")) setAccounts(prev => prev.filter(a => a.id !== id)); }
+  function deleteContact(id) { if (window.confirm("ही पार्टी माहिती हटवायची आहे का?")) setContacts(prev => prev.filter(c => c.id !== id)); }
+
   function savePayment(e) {
     e.preventDefault();
     if (!paymentParty.trim() || !(Number(paymentAmount) > 0)) {
       setNotice("पार्टीचे नाव आणि शून्यापेक्षा जास्त पेमेंट रक्कम भरा.");
       return;
     }
-    const record = { id: Date.now(), party: paymentParty.trim(), type: paymentType, amount: Number(paymentAmount), mode: paymentMode, date: paymentDate, note: paymentNote.trim() };
+    const record = { id: Date.now(), party: paymentParty.trim(), type: paymentType, amount: Number(paymentAmount), mode: paymentMode, account: paymentMode === "Cash" ? "Cash" : (paymentAccount || "Unassigned"), date: paymentDate, note: paymentNote.trim() };
     setPayments(prev => [record, ...prev]);
     setPaymentAmount(""); setPaymentNote("");
     setNotice("पेमेंट नोंद जतन झाली. डेटा याच ब्राउझरमध्ये साठवला आहे.");
@@ -396,7 +431,7 @@ function App() {
               {["विक्री", "खरेदी"].map(type => <button key={type} type="button" onClick={() => setEntryType(type)} style={{ ...styles.button, flex: 1, background: entryType === type ? "#176fc0" : "#25435e" }}>{type}</button>)}
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: "10px" }}>
-              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पार्टीचे नाव<input required value={party} onChange={e => setParty(e.target.value)} placeholder="ग्राहक / पुरवठादार" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पार्टीचे नाव<input required list="niranjan-contact-options" value={party} onChange={e => setParty(e.target.value)} placeholder="ग्राहक / पुरवठादार" style={fieldStyle} /><datalist id="niranjan-contact-options">{contacts.map(c => <option key={c.id} value={c.name} />)}</datalist></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>बिल क्रमांक<input value={invoice} onChange={e => setInvoice(e.target.value)} placeholder="ऐच्छिक" style={fieldStyle} /></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>दिनांक<input required type="date" value={entryDate} onChange={e => setEntryDate(e.target.value)} style={fieldStyle} /></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>वस्तू / सेवा<input required value={item} onChange={e => setItem(e.target.value)} placeholder="वस्तूचे नाव" style={fieldStyle} /></label>
@@ -458,10 +493,11 @@ function App() {
           <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 14px" }}>ग्राहकाकडून आलेले आणि पुरवठादाराला दिलेले पैसे स्वतंत्रपणे नोंदवा.</p>
           <form onSubmit={savePayment}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: "10px" }}>
-              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पार्टीचे नाव<input required list="niranjan-party-options" value={paymentParty} onChange={e => setPaymentParty(e.target.value)} placeholder="ग्राहक / पुरवठादार" style={fieldStyle} /><datalist id="niranjan-party-options">{partyLedger.map(row => <option key={row.name} value={row.name} />)}</datalist></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पार्टीचे नाव<input required list="niranjan-party-options" value={paymentParty} onChange={e => setPaymentParty(e.target.value)} placeholder="ग्राहक / पुरवठादार" style={fieldStyle} /><datalist id="niranjan-party-options">{[...new Set([...partyLedger.map(row => row.name), ...contacts.map(c => c.name)])].map(name => <option key={name} value={name} />)}</datalist></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पेमेंट प्रकार<select value={paymentType} onChange={e => setPaymentType(e.target.value)} style={fieldStyle}><option>ग्राहकाकडून मिळाले</option><option>पुरवठादाराला दिले</option></select></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>रक्कम (₹)<input required type="number" min="0.01" step="0.01" value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} placeholder="उदा. 500" style={fieldStyle} /></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पेमेंट पद्धत<select value={paymentMode} onChange={e => setPaymentMode(e.target.value)} style={fieldStyle}><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>खाते<select value={paymentAccount} onChange={e => setPaymentAccount(e.target.value)} style={fieldStyle}><option>Cash</option>{accounts.map(a => <option key={a.id}>{a.name}</option>)}</select></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>दिनांक<input required type="date" value={paymentDate} onChange={e => setPaymentDate(e.target.value)} style={fieldStyle} /></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>नोंद (ऐच्छिक)<input value={paymentNote} onChange={e => setPaymentNote(e.target.value)} placeholder="UTR / संदर्भ" style={fieldStyle} /></label>
             </div>
@@ -471,6 +507,42 @@ function App() {
             {payments.length === 0 ? <p style={styles.muted}>अजून पेमेंट नोंदी नाहीत.</p> : payments.slice(0, 30).map(row => <div key={row.id} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "10px", padding: "11px", marginTop: "8px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}><div><strong>{row.party} · {row.type}</strong><div style={{ ...styles.muted, fontSize: "12px" }}>{row.date} · {row.mode}{row.note ? " · " + row.note : ""}</div></div><div><strong>₹{Number(row.amount).toFixed(2)}</strong> <button type="button" onClick={() => deletePayment(row.id)} style={{ background: "#482b34", color: "#ffd8dc", border: "1px solid #74454b", borderRadius: "7px", padding: "6px" }}>हटवा</button></div></div>)}
           </div>
           <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>टीप: पेमेंट नोंदी स्थानिक ब्राउझरमध्ये साठवल्या जातात. एकाच पार्टीचे नाव व्यवहार आणि पेमेंटमध्ये सारखे लिहा. ही प्राथमिक बाकी गणना आहे; बिलनिहाय जुळवणी किंवा बँक पडताळणी नाही.</p>
+        </section>
+
+        <section style={{ ...styles.panel, marginBottom: "24px" }}>
+          <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>🏦 बँक खाते आणि कॅश बुक</h2>
+          <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6 }}>बँक खाते किंवा कॅश खाते जोडा. पेमेंट नोंदवताना खाते निवडा; खालील शिल्लक नोंदवलेल्या व्यवहारांवर आधारित अंदाज आहे.</p>
+          <form onSubmit={saveAccount}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: "9px" }}>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>खात्याचे नाव<input required value={accountName} onChange={e => setAccountName(e.target.value)} placeholder="उदा. SBI चालू खाते" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>खाते प्रकार<select value={accountType} onChange={e => setAccountType(e.target.value)} style={fieldStyle}><option>बँक</option><option>Cash</option><option>UPI</option><option>इतर</option></select></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>सुरुवातीची शिल्लक (₹)<input type="number" step="0.01" value={accountOpening} onChange={e => setAccountOpening(e.target.value)} style={fieldStyle} /></label>
+            </div>
+            <button type="submit" style={{ ...styles.button, width: "100%", marginTop: "10px" }}>＋ खाते जोडा</button>
+          </form>
+          <div style={{ display: "grid", gap: "8px", marginTop: "12px" }}>
+            {accounts.map(a => {
+              const incoming = payments.filter(p => p.account === a.name && p.type === "ग्राहकाकडून मिळाले").reduce((n,p) => n + Number(p.amount || 0), 0);
+              const outgoing = payments.filter(p => p.account === a.name && p.type === "पुरवठादाराला दिले").reduce((n,p) => n + Number(p.amount || 0), 0);
+              return <div key={a.id} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "10px", padding: "11px", display: "flex", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}><div><strong>{a.name} · {a.type}</strong><div style={{ ...styles.muted, fontSize: "11px" }}>सुरुवात ₹{Number(a.opening || 0).toFixed(2)} · जमा ₹{incoming.toFixed(2)} · खर्च ₹{outgoing.toFixed(2)}</div></div><div><strong>₹{(Number(a.opening || 0) + incoming - outgoing).toFixed(2)}</strong> <button type="button" onClick={() => deleteAccount(a.id)} style={{ background: "#482b34", color: "#ffd8dc", border: "1px solid #74454b", borderRadius: "7px", padding: "6px" }}>हटवा</button></div></div>;
+            })}
+          </div>
+          <p style={{ ...styles.muted, fontSize: "11px", marginTop: "10px" }}>टीप: हे बँकेशी थेट जोडलेले नाही. फक्त तुम्ही नोंदवलेल्या पेमेंटचा अंदाज; बँक स्टेटमेंट / reconciliation नाही.</p>
+        </section>
+
+        <section style={{ ...styles.panel, marginBottom: "24px" }}>
+          <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>👥 ग्राहक / पुरवठादार मास्टर</h2>
+          <form onSubmit={saveContact}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(135px,1fr))", gap: "9px" }}>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>नाव<input required value={contactName} onChange={e => setContactName(e.target.value)} placeholder="पार्टीचे नाव" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>प्रकार<select value={contactType} onChange={e => setContactType(e.target.value)} style={fieldStyle}><option>ग्राहक</option><option>पुरवठादार</option><option>दोन्ही</option></select></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>मोबाईल<input value={contactPhone} onChange={e => setContactPhone(e.target.value)} placeholder="मोबाईल नंबर" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>GSTIN<input value={contactGstin} onChange={e => setContactGstin(e.target.value)} placeholder="ऐच्छिक" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पत्ता<input value={contactAddress} onChange={e => setContactAddress(e.target.value)} placeholder="ऐच्छिक" style={fieldStyle} /></label>
+            </div>
+            <button type="submit" style={{ ...styles.button, width: "100%", marginTop: "10px" }}>＋ पार्टी जतन करा</button>
+          </form>
+          {contacts.length > 0 && <div style={{ display: "grid", gap: "8px", marginTop: "12px" }}>{contacts.map(c => <div key={c.id} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "10px", padding: "10px", display: "flex", justifyContent: "space-between", gap: "8px" }}><div><strong>{c.name} · {c.type}</strong><div style={{ ...styles.muted, fontSize: "11px" }}>{[c.phone,c.gstin,c.address].filter(Boolean).join(" · ")}</div></div><button type="button" onClick={() => deleteContact(c.id)} style={{ background: "#482b34", color: "#ffd8dc", border: "1px solid #74454b", borderRadius: "7px", padding: "6px" }}>हटवा</button></div>)}</div>}
         </section>
 
         <section style={{ ...styles.panel, marginBottom: "24px" }}>
