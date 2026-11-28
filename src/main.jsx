@@ -32,6 +32,7 @@ function App() {
   const [active, setActive] = useState("सर्व Agents");
   const [notice, setNotice] = useState("");
   const [reply, setReply] = useState("");
+  const [chatHistory, setChatHistory] = useState([]);
   const [loading, setLoading] = useState(false);
   const [language, setLanguage] = useState("मराठी");
   const [entryType, setEntryType] = useState("विक्री");
@@ -502,7 +503,9 @@ function App() {
   function chooseAgent(agent) {
     setSelectedAgent(agent.name);
     setMessage(agent.prompt);
-    setNotice(agent.name + " निवडला आहे. तुमची सूचना खाली पाठवा.");
+    setChatHistory([]);
+    setReply("");
+    setNotice(agent.name + " निवडला आहे. नवीन संभाषण सुरू झाले.");
     document.getElementById("command-box")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
@@ -519,11 +522,13 @@ function App() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, language, agent: selectedAgent })
+        body: JSON.stringify({ message, language, agent: selectedAgent, history: chatHistory })
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "AI सेवा सध्या उपलब्ध नाही.");
-      setReply(data.reply || "उत्तर मिळाले नाही.");
+      const answer = data.reply || "उत्तर मिळाले नाही.";
+      setReply(answer);
+      setChatHistory(prev => [...prev, { role: "user", text: message.trim() }, { role: "model", text: answer }].slice(-10));
       setNotice("AI उत्तर तयार झाले. GST रिटर्न भरण्यापूर्वी आकडे व माहिती तपासा.");
     } catch (error) {
       setNotice(error.message || "AI जोडणी सध्या उपलब्ध नाही.");
@@ -578,7 +583,7 @@ function App() {
             <textarea value={message} onChange={e => setMessage(e.target.value)} placeholder="उदा. ऑक्टोबर महिन्याचा GST हिशोब तयार करायचा आहे..." rows={4} style={{ width: "100%", boxSizing: "border-box", marginTop: "16px", padding: "14px", borderRadius: "12px", border: "1px solid #315879", background: "#071b2e", color: "white", fontSize: "15px", resize: "vertical", outline: "none" }} />
             <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", marginTop: "11px" }}>
               <button type="submit" disabled={loading} style={{ ...styles.button, opacity: loading ? 0.65 : 1 }}>{loading ? "उत्तर येत आहे..." : "➤ काम सुरू करा"}</button>
-              <button type="button" onClick={() => { setMessage(""); setNotice(""); setSelectedAgent("सर्वसाधारण सहाय्यक"); }} style={{ ...styles.button, background: "#25435e" }}>Clear</button>
+              <button type="button" onClick={() => { setMessage(""); setNotice(""); setReply(""); setChatHistory([]); setSelectedAgent("सर्वसाधारण सहाय्यक"); }} style={{ ...styles.button, background: "#25435e" }}>Clear</button>
             </div>
           </form>
           {notice && <div role="status" style={{ marginTop: "12px", padding: "11px 13px", borderRadius: "10px", background: "#0a263d", border: "1px solid #315879", color: "#c5e5ff", fontSize: "13px", lineHeight: 1.5 }}>{notice}</div>}
