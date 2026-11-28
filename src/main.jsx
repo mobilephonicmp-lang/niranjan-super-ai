@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 const agents = [
@@ -23,6 +23,36 @@ function App() {
   const [reply, setReply] = useState("");
   const [loading, setLoading] = useState(false);
   const [language, setLanguage] = useState("मराठी");
+  const [entryType, setEntryType] = useState("विक्री");
+  const [party, setParty] = useState("");
+  const [invoice, setInvoice] = useState("");
+  const [item, setItem] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [rate, setRate] = useState("");
+  const [gstRate, setGstRate] = useState("18");
+  const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10));
+  const [transactions, setTransactions] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("niranjan_transactions") || "[]"); }
+    catch { return []; }
+  });
+  useEffect(() => { localStorage.setItem("niranjan_transactions", JSON.stringify(transactions)); }, [transactions]);
+  const taxableAmount = Math.max(0, Number(quantity) || 0) * Math.max(0, Number(rate) || 0);
+  const gstAmount = taxableAmount * (Math.max(0, Number(gstRate) || 0) / 100);
+  const grandTotal = taxableAmount + gstAmount;
+  function saveTransaction(e) {
+    e.preventDefault();
+    if (!party.trim() || !item.trim() || !(Number(quantity) > 0) || rate === "" || !(Number(rate) >= 0)) {
+      setNotice("कृपया पार्टीचे नाव, वस्तू, प्रमाण आणि दर योग्य भरा.");
+      return;
+    }
+    const record = { id: Date.now(), type: entryType, party: party.trim(), invoice: invoice.trim(), item: item.trim(), quantity: Number(quantity), rate: Number(rate), gstRate: Number(gstRate) || 0, taxable: taxableAmount, gst: gstAmount, total: grandTotal, date: entryDate };
+    setTransactions(prev => [record, ...prev]);
+    setParty(""); setInvoice(""); setItem(""); setQuantity("1"); setRate("");
+    setNotice("नोंद जतन झाली. डेटा सध्या याच ब्राउझरमध्ये साठवला आहे.");
+  }
+  function deleteTransaction(id) {
+    if (window.confirm("ही नोंद हटवायची आहे का?")) setTransactions(prev => prev.filter(row => row.id !== id));
+  }
 
   const visibleAgents = useMemo(() => {
     if (active === "Business") return agents.filter(a => ["GST & Tax", "Sale-Purchase", "Excel Agent", "Letter Agent"].includes(a.name));
@@ -100,7 +130,7 @@ function App() {
         <section id="command-box" style={{ ...styles.panel, marginBottom: "24px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
             <div><h2 style={{ margin: "0 0 5px", fontSize: "20px" }}>💬 Master AI Assistant</h2><div style={{ ...styles.muted, fontSize: "13px" }}>तुमचे काम साध्या भाषेत लिहा किंवा खालील Agent निवडा.</div></div>
-            <span style={{ color: "#ffd78a", background: "#49391d", borderRadius: "20px", padding: "6px 10px", fontSize: "11px" }}>AI जोडणी बाकी</span>
+            <span style={{ color: "#ffd78a", background: "#49391d", borderRadius: "20px", padding: "6px 10px", fontSize: "11px" }}>AI जोडलेले</span>
           </div>
           <form onSubmit={submitCommand}>
             <textarea value={message} onChange={e => setMessage(e.target.value)} placeholder="उदा. ऑक्टोबर महिन्याचा GST हिशोब तयार करायचा आहे..." rows={4} style={{ width: "100%", boxSizing: "border-box", marginTop: "16px", padding: "14px", borderRadius: "12px", border: "1px solid #315879", background: "#071b2e", color: "white", fontSize: "15px", resize: "vertical", outline: "none" }} />
