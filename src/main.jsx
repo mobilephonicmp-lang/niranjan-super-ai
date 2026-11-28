@@ -26,6 +26,7 @@ function App() {
   const [entryType, setEntryType] = useState("विक्री");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [selectedPurchaseInvoiceId, setSelectedPurchaseInvoiceId] = useState("");
+  const [reportMonth, setReportMonth] = useState(new Date().toISOString().slice(0, 7));
   const [party, setParty] = useState("");
   const [invoice, setInvoice] = useState("");
   const [item, setItem] = useState("");
@@ -119,6 +120,15 @@ function App() {
   }
 
   const purchaseGST = purchaseRows.reduce((sum, row) => sum + Number(row.gst || 0), 0);
+  const monthTransactions = transactions.filter(row => String(row.date || "").slice(0, 7) === reportMonth);
+  const monthSales = monthTransactions.filter(row => row.type === "विक्री");
+  const monthPurchases = monthTransactions.filter(row => row.type === "खरेदी");
+  const monthSalesTaxable = monthSales.reduce((sum, row) => sum + Number(row.taxable || 0), 0);
+  const monthPurchaseTaxable = monthPurchases.reduce((sum, row) => sum + Number(row.taxable || 0), 0);
+  const monthSalesGST = monthSales.reduce((sum, row) => sum + Number(row.gst || 0), 0);
+  const monthPurchaseGST = monthPurchases.reduce((sum, row) => sum + Number(row.gst || 0), 0);
+  const monthProfitEstimate = monthSalesTaxable - monthPurchaseTaxable;
+  const monthExpensePayments = payments.filter(row => String(row.date || "").slice(0, 7) === reportMonth && row.type === "पुरवठादाराला दिले").reduce((sum, row) => sum + Number(row.amount || 0), 0);
   function savePayment(e) {
     e.preventDefault();
     if (!paymentParty.trim() || !(Number(paymentAmount) > 0)) {
@@ -385,6 +395,22 @@ function App() {
         <section style={{ ...styles.panel, marginBottom: "20px" }}>
           <h2 style={{ margin: "0 0 8px", fontSize: "19px" }}>📈 Business Overview आणि रिपोर्ट</h2>
           <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 14px" }}>सेव्ह केलेल्या विक्री-खरेदी नोंदींवर आधारित एकत्रित सारांश.</p>
+          <div style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "12px", padding: "13px", marginBottom: "14px" }}>
+            <label style={{ color: "#b8d4e8", fontSize: "12px" }}>महिना निवडा
+              <input type="month" value={reportMonth} onChange={e => setReportMonth(e.target.value)} style={fieldStyle} />
+            </label>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(135px,1fr))", gap: "10px", marginTop: "12px" }}>
+              {[
+                ["महिन्याची विक्री", monthSalesTaxable, monthSales.length + " नोंदी"],
+                ["महिन्याची खरेदी", monthPurchaseTaxable, monthPurchases.length + " नोंदी"],
+                ["विक्री GST", monthSalesGST, "नोंदींमधील GST"],
+                ["खरेदी GST", monthPurchaseGST, "नोंदींमधील GST"],
+                ["GST फरक (अंदाजे)", monthSalesGST - monthPurchaseGST, "इनपुट/आउटपुट तपासणी आवश्यक"],
+                ["नफा अंदाज (करापूर्वी)", monthProfitEstimate, "विक्री करपात्र − खरेदी करपात्र"]
+              ].map(([label, amount, detail]) => <div key={label} style={{ background: "#102b45", border: "1px solid #294965", borderRadius: "10px", padding: "11px" }}><div style={{ color: "#a9bfd4", fontSize: "11px" }}>{label}</div><div style={{ fontSize: "16px", fontWeight: 750, marginTop: "7px" }}>₹{Number(amount).toFixed(2)}</div><div style={{ color: "#7898b4", fontSize: "10px", marginTop: "4px" }}>{detail}</div></div>)}
+            </div>
+            <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, margin: "12px 0 0" }}>टीप: हा नफा केवळ विक्री व खरेदीच्या करपात्र रकमेतील फरक आहे. भाडे, पगार, वीज, वाहतूक, इतर खर्च, स्टॉकमधील बदल आणि इतर बाबी वजा केलेल्या नाहीत; त्यामुळे हा अंतिम नफा/तोटा नाही. GST फरकही अधिकृत करदेयक नाही.</p>
+          </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: "10px" }}>
             {[
               ["एकूण विक्री", salesTotal, salesRows.length + " नोंदी"],
