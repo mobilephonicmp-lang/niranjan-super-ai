@@ -47,6 +47,9 @@ function App() {
   const [contactPhone, setContactPhone] = useState("");
   const [contactAddress, setContactAddress] = useState("");
   const [contactGstin, setContactGstin] = useState("");
+  const [contactState, setContactState] = useState("");
+  const [businessProfile, setBusinessProfile] = useState(() => { try { return JSON.parse(localStorage.getItem("niranjan_business_profile") || "{}"); } catch { return {}; } });
+  useEffect(() => { localStorage.setItem("niranjan_business_profile", JSON.stringify(businessProfile)); }, [businessProfile]);
   const [contacts, setContacts] = useState(() => { try { return JSON.parse(localStorage.getItem("niranjan_contacts") || "[]"); } catch { return []; } });
   useEffect(() => { localStorage.setItem("niranjan_contacts", JSON.stringify(contacts)); }, [contacts]);
   const [openingStocks, setOpeningStocks] = useState(() => { try { return JSON.parse(localStorage.getItem("niranjan_opening_stock") || "[]"); } catch { return []; } });
@@ -87,6 +90,16 @@ function App() {
   const taxableAmount = Math.max(0, Number(quantity) || 0) * Math.max(0, Number(rate) || 0);
   const gstAmount = taxableAmount * (Math.max(0, Number(gstRate) || 0) / 100);
   const grandTotal = taxableAmount + gstAmount;
+  function handlePartyChange(value) {
+    setParty(value);
+    const match = contacts.find(c => c.name.trim().toLocaleLowerCase() === value.trim().toLocaleLowerCase());
+    if (match) { setPartyGSTIN(match.gstin || ""); setPlaceOfSupply(match.state || ""); }
+  }
+  function saveBusinessProfile(e) {
+    e.preventDefault();
+    setBusinessProfile(prev => ({ ...prev, name: String(prev.name || "").trim(), address: String(prev.address || "").trim(), gstin: String(prev.gstin || "").trim().toUpperCase(), phone: String(prev.phone || "").trim(), state: String(prev.state || "").trim() }));
+    setNotice("व्यवसायाची माहिती जतन झाली. ती PDF मसुद्यात दिसेल.");
+  }
   function saveTransaction(e) {
     e.preventDefault();
     if (!party.trim() || !item.trim() || !(Number(quantity) > 0) || rate === "" || !(Number(rate) >= 0)) {
@@ -129,7 +142,7 @@ function App() {
     const invoiceNo = row.invoice || ("SALE-" + String(row.id).slice(-6));
     popup.document.write(`<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invoice ${escapeInvoiceText(invoiceNo)}</title><style>
       *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172536;margin:0;padding:28px;background:#fff}.sheet{max-width:760px;margin:auto;border:1px solid #cbd5e1;padding:28px}.top{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #1d5d91;padding-bottom:18px}.brand{font-size:23px;font-weight:800;color:#14558a}.muted{color:#64748b;font-size:12px;line-height:1.6}.tag{font-size:22px;font-weight:800;text-align:right}.meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0}.box{background:#f5f8fb;padding:13px;border:1px solid #dbe4ed;border-radius:8px}.label{font-size:11px;color:#64748b;margin-bottom:5px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #cbd5e1;padding:11px;text-align:left;font-size:13px}th{background:#edf4fa}.num{text-align:right}.totals{width:300px;margin:16px 0 0 auto}.totals div{display:flex;justify-content:space-between;padding:7px 0}.grand{font-size:18px;font-weight:800;border-top:2px solid #1d5d91;margin-top:5px;padding-top:12px!important}.note{margin-top:26px;padding-top:12px;border-top:1px solid #cbd5e1}.actions{text-align:center;margin:20px}.actions button{padding:11px 18px;background:#14558a;color:#fff;border:0;border-radius:8px;font-size:15px}@media print{body{padding:0}.sheet{border:0;max-width:none}.actions{display:none}}@media(max-width:560px){body{padding:8px}.sheet{padding:14px}.top{flex-direction:column}.tag{text-align:left}.meta{grid-template-columns:1fr}}
-      </style></head><body><div class="sheet"><div class="top"><div><div class="brand">NIRANJAN SUPER AI</div><div class="muted">व्यवसायाचे नाव / पत्ता / GSTIN येथे भरणे बाकी</div></div><div class="tag">विक्री बिल<br><span class="muted">TAX INVOICE DRAFT</span></div></div><div class="meta"><div class="box"><div class="label">ग्राहकाचे नाव</div><strong>${escapeInvoiceText(row.party)}</strong></div><div class="box"><div class="label">बिल क्रमांक / दिनांक</div><strong>${escapeInvoiceText(invoiceNo)}</strong><div class="muted">${escapeInvoiceText(row.date || "")}</div></div></div><table><thead><tr><th>वस्तू / सेवा</th><th class="num">प्रमाण</th><th class="num">दर</th><th class="num">GST दर</th><th class="num">एकूण</th></tr></thead><tbody><tr><td>${escapeInvoiceText(row.item)}</td><td class="num">${escapeInvoiceText(row.quantity)}</td><td class="num">${money(row.rate)}</td><td class="num">${escapeInvoiceText(row.gstRate)}%</td><td class="num">${money(row.total)}</td></tr></tbody></table><div class="totals"><div><span>करपात्र रक्कम</span><strong>${money(row.taxable)}</strong></div><div><span>GST</span><strong>${money(row.gst)}</strong></div><div class="grand"><span>एकूण देय</span><span>${money(row.total)}</span></div></div><div class="note muted">टीप: हा प्राथमिक बिल मसुदा आहे. अधिकृत GST Tax Invoice म्हणून वापरण्यापूर्वी विक्रेत्याचे कायदेशीर नाव, पूर्ण पत्ता, GSTIN, ग्राहकाचा पत्ता/GSTIN, HSN/SAC, CGST/SGST किंवा IGST विभागणी, place of supply आणि लागू नियम तपासून भरा. या प्रणालीतील GST गणना प्राथमिक आहे.</div></div><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div><script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
+      </style></head><body><div class="sheet"><div class="top"><div><div class="brand">${escapeInvoiceText(businessProfile.name || "NIRANJAN SUPER AI")}</div><div class="muted">${escapeInvoiceText(businessProfile.address || "व्यवसायाचा पत्ता भरणे बाकी")}<br>${businessProfile.phone ? "मोबाईल: " + escapeInvoiceText(businessProfile.phone) + "<br>" : ""}${businessProfile.gstin ? "GSTIN: " + escapeInvoiceText(businessProfile.gstin) : "GSTIN भरणे बाकी"}</div></div><div class="tag">विक्री बिल<br><span class="muted">TAX INVOICE DRAFT</span></div></div><div class="meta"><div class="box"><div class="label">ग्राहकाचे नाव</div><strong>${escapeInvoiceText(row.party)}</strong><div class="muted">${row.partyGSTIN ? "GSTIN: " + escapeInvoiceText(row.partyGSTIN) + "<br>" : ""}${row.placeOfSupply ? "पुरवठ्याचे ठिकाण: " + escapeInvoiceText(row.placeOfSupply) : ""}</div></div><div class="box"><div class="label">बिल क्रमांक / दिनांक</div><strong>${escapeInvoiceText(invoiceNo)}</strong><div class="muted">${escapeInvoiceText(row.date || "")}</div></div></div><table><thead><tr><th>वस्तू / सेवा</th><th>HSN/SAC</th><th class="num">प्रमाण</th><th>युनिट</th><th class="num">दर</th><th class="num">GST दर</th><th class="num">एकूण</th></tr></thead><tbody><tr><td>${escapeInvoiceText(row.item)}</td><td>${escapeInvoiceText(row.hsn || "")}</td><td class="num">${escapeInvoiceText(row.quantity)}</td><td>${escapeInvoiceText(row.unit || "")}</td><td class="num">${money(row.rate)}</td><td class="num">${escapeInvoiceText(row.gstRate)}%</td><td class="num">${money(row.total)}</td></tr></tbody></table><div class="totals"><div><span>करपात्र रक्कम</span><strong>${money(row.taxable)}</strong></div><div><span>CGST</span><strong>${money(row.cgst)}</strong></div><div><span>SGST</span><strong>${money(row.sgst)}</strong></div><div><span>IGST</span><strong>${money(row.igst)}</strong></div><div class="grand"><span>एकूण देय</span><span>${money(row.total)}</span></div></div><div class="note muted">टीप: हा प्राथमिक बिल मसुदा आहे. अधिकृत GST Tax Invoice म्हणून वापरण्यापूर्वी विक्रेत्याचे कायदेशीर नाव, पूर्ण पत्ता, GSTIN, ग्राहकाचा पत्ता/GSTIN, HSN/SAC, CGST/SGST किंवा IGST विभागणी, place of supply आणि लागू नियम तपासून भरा. या प्रणालीतील GST गणना प्राथमिक आहे.</div></div><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div><script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
     popup.document.close();
     setNotice("बिल उघडले आहे. Print पर्यायात Save as PDF निवडा.");
   }
@@ -148,7 +161,7 @@ function App() {
     const invoiceNo = row.invoice || ("PUR-" + String(row.id).slice(-6));
     popup.document.write(`<!doctype html><html lang="mr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Purchase ${escapeInvoiceText(invoiceNo)}</title><style>
       *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#172536;margin:0;padding:28px;background:#fff}.sheet{max-width:760px;margin:auto;border:1px solid #cbd5e1;padding:28px}.top{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #1d5d91;padding-bottom:18px}.brand{font-size:23px;font-weight:800;color:#14558a}.muted{color:#64748b;font-size:12px;line-height:1.6}.tag{font-size:22px;font-weight:800;text-align:right}.meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0}.box{background:#f5f8fb;padding:13px;border:1px solid #dbe4ed;border-radius:8px}.label{font-size:11px;color:#64748b;margin-bottom:5px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #cbd5e1;padding:11px;text-align:left;font-size:13px}th{background:#edf4fa}.num{text-align:right}.totals{width:300px;margin:16px 0 0 auto}.totals div{display:flex;justify-content:space-between;padding:7px 0}.grand{font-size:18px;font-weight:800;border-top:2px solid #1d5d91;margin-top:5px;padding-top:12px!important}.note{margin-top:26px;padding-top:12px;border-top:1px solid #cbd5e1}.actions{text-align:center;margin:20px}.actions button{padding:11px 18px;background:#14558a;color:#fff;border:0;border-radius:8px;font-size:15px}@media print{body{padding:0}.sheet{border:0;max-width:none}.actions{display:none}}@media(max-width:560px){body{padding:8px}.sheet{padding:14px}.top{flex-direction:column}.tag{text-align:left}.meta{grid-template-columns:1fr}}
-      </style></head><body><div class="sheet"><div class="top"><div><div class="brand">NIRANJAN SUPER AI</div><div class="muted">व्यवसायाचे नाव / पत्ता / GSTIN येथे भरणे बाकी</div></div><div class="tag">खरेदी बिल<br><span class="muted">PURCHASE RECORD DRAFT</span></div></div><div class="meta"><div class="box"><div class="label">पुरवठादाराचे नाव</div><strong>${escapeInvoiceText(row.party)}</strong></div><div class="box"><div class="label">बिल क्रमांक / दिनांक</div><strong>${escapeInvoiceText(invoiceNo)}</strong><div class="muted">${escapeInvoiceText(row.date || "")}</div></div></div><table><thead><tr><th>वस्तू / सेवा</th><th class="num">प्रमाण</th><th class="num">दर</th><th class="num">GST दर</th><th class="num">एकूण</th></tr></thead><tbody><tr><td>${escapeInvoiceText(row.item)}</td><td class="num">${escapeInvoiceText(row.quantity)}</td><td class="num">${money(row.rate)}</td><td class="num">${escapeInvoiceText(row.gstRate)}%</td><td class="num">${money(row.total)}</td></tr></tbody></table><div class="totals"><div><span>करपात्र रक्कम</span><strong>${money(row.taxable)}</strong></div><div><span>GST</span><strong>${money(row.gst)}</strong></div><div class="grand"><span>एकूण खरेदी</span><span>${money(row.total)}</span></div></div><div class="note muted">टीप: हा अंतर्गत खरेदी नोंदीचा मसुदा आहे; पुरवठादाराच्या मूळ बिलाची जागा घेत नाही. मूळ बिलावरील GSTIN, HSN/SAC, कर विभागणी आणि इतर तपशील स्वतंत्रपणे तपासा.</div></div><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div><script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
+      </style></head><body><div class="sheet"><div class="top"><div><div class="brand">${escapeInvoiceText(businessProfile.name || "NIRANJAN SUPER AI")}</div><div class="muted">${escapeInvoiceText(businessProfile.address || "व्यवसायाचा पत्ता भरणे बाकी")}<br>${businessProfile.phone ? "मोबाईल: " + escapeInvoiceText(businessProfile.phone) + "<br>" : ""}${businessProfile.gstin ? "GSTIN: " + escapeInvoiceText(businessProfile.gstin) : "GSTIN भरणे बाकी"}</div></div><div class="tag">खरेदी बिल<br><span class="muted">PURCHASE RECORD DRAFT</span></div></div><div class="meta"><div class="box"><div class="label">पुरवठादाराचे नाव</div><strong>${escapeInvoiceText(row.party)}</strong><div class="muted">${row.partyGSTIN ? "GSTIN: " + escapeInvoiceText(row.partyGSTIN) + "<br>" : ""}${row.placeOfSupply ? "पुरवठ्याचे ठिकाण: " + escapeInvoiceText(row.placeOfSupply) : ""}</div></div><div class="box"><div class="label">बिल क्रमांक / दिनांक</div><strong>${escapeInvoiceText(invoiceNo)}</strong><div class="muted">${escapeInvoiceText(row.date || "")}</div></div></div><table><thead><tr><th>वस्तू / सेवा</th><th>HSN/SAC</th><th class="num">प्रमाण</th><th>युनिट</th><th class="num">दर</th><th class="num">GST दर</th><th class="num">एकूण</th></tr></thead><tbody><tr><td>${escapeInvoiceText(row.item)}</td><td>${escapeInvoiceText(row.hsn || "")}</td><td class="num">${escapeInvoiceText(row.quantity)}</td><td>${escapeInvoiceText(row.unit || "")}</td><td class="num">${money(row.rate)}</td><td class="num">${escapeInvoiceText(row.gstRate)}%</td><td class="num">${money(row.total)}</td></tr></tbody></table><div class="totals"><div><span>करपात्र रक्कम</span><strong>${money(row.taxable)}</strong></div><div><span>CGST</span><strong>${money(row.cgst)}</strong></div><div><span>SGST</span><strong>${money(row.sgst)}</strong></div><div><span>IGST</span><strong>${money(row.igst)}</strong></div><div class="grand"><span>एकूण खरेदी</span><span>${money(row.total)}</span></div></div><div class="note muted">टीप: हा अंतर्गत खरेदी नोंदीचा मसुदा आहे; पुरवठादाराच्या मूळ बिलाची जागा घेत नाही. मूळ बिलावरील GSTIN, HSN/SAC, कर विभागणी आणि इतर तपशील स्वतंत्रपणे तपासा.</div></div><div class="actions"><button onclick="window.print()">Print / Save as PDF</button></div><script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
     popup.document.close();
     setNotice("खरेदी बिल उघडले आहे. Print पर्यायात Save as PDF निवडा.");
   }
@@ -183,7 +196,7 @@ function App() {
     if (window.confirm("हा खर्च हटवायचा आहे का?")) setExpenses(prev => prev.filter(row => row.id !== id));
   }
   function exportFullBackup() {
-    const backup = { app: "NIRANJAN SUPER AI", version: 3, exportedAt: new Date().toISOString(), transactions, payments, expenses, accounts, contacts, openingStocks };
+    const backup = { app: "NIRANJAN SUPER AI", version: 4, exportedAt: new Date().toISOString(), transactions, payments, expenses, accounts, contacts, openingStocks, businessProfile };
     const blob = new Blob(["\uFEFF" + JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -196,7 +209,7 @@ function App() {
     if (!file) return;
     try {
       const backup = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
-      if (backup?.app !== "NIRANJAN SUPER AI" || !Array.isArray(backup.transactions) || !Array.isArray(backup.payments) || !Array.isArray(backup.expenses) || (backup.accounts !== undefined && !Array.isArray(backup.accounts)) || (backup.contacts !== undefined && !Array.isArray(backup.contacts)) || (backup.openingStocks !== undefined && !Array.isArray(backup.openingStocks))) {
+      if (backup?.app !== "NIRANJAN SUPER AI" || !Array.isArray(backup.transactions) || !Array.isArray(backup.payments) || !Array.isArray(backup.expenses) || (backup.accounts !== undefined && !Array.isArray(backup.accounts)) || (backup.contacts !== undefined && !Array.isArray(backup.contacts)) || (backup.openingStocks !== undefined && !Array.isArray(backup.openingStocks)) || (backup.businessProfile !== undefined && (typeof backup.businessProfile !== "object" || Array.isArray(backup.businessProfile)))) {
         throw new Error("ही NIRANJAN SUPER AI ची योग्य बॅकअप फाइल नाही.");
       }
       if (!window.confirm("बॅकअपमधील नोंदी सध्याच्या नोंदींच्या जागी आणायच्या आहेत का? आधीचा डेटा बदलला जाईल.")) return;
@@ -206,7 +219,8 @@ function App() {
       setAccounts(backup.accounts || []);
       setContacts(backup.contacts || []);
       setOpeningStocks(backup.openingStocks || []);
-      setNotice("बॅकअपमधील विक्री, खरेदी, पेमेंट, खर्च, खाती, पार्टी आणि सुरुवातीचा स्टॉक परत आणला.");
+      setBusinessProfile(backup.businessProfile || {});
+      setNotice("बॅकअपमधील सर्व नोंदी आणि व्यवसाय माहिती परत आणली.");
     } catch (error) {
       setNotice(error.message || "बॅकअप फाइल वाचता आली नाही.");
     } finally {
@@ -468,7 +482,7 @@ function App() {
               {["विक्री", "खरेदी"].map(type => <button key={type} type="button" onClick={() => setEntryType(type)} style={{ ...styles.button, flex: 1, background: entryType === type ? "#176fc0" : "#25435e" }}>{type}</button>)}
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: "10px" }}>
-              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पार्टीचे नाव<input required list="niranjan-contact-options" value={party} onChange={e => setParty(e.target.value)} placeholder="ग्राहक / पुरवठादार" style={fieldStyle} /><datalist id="niranjan-contact-options">{contacts.map(c => <option key={c.id} value={c.name} />)}</datalist></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पार्टीचे नाव<input required list="niranjan-contact-options" value={party} onChange={e => handlePartyChange(e.target.value)} placeholder="ग्राहक / पुरवठादार" style={fieldStyle} /><datalist id="niranjan-contact-options">{contacts.map(c => <option key={c.id} value={c.name} />)}</datalist></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>बिल क्रमांक<input value={invoice} onChange={e => setInvoice(e.target.value)} placeholder="ऐच्छिक" style={fieldStyle} /></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>दिनांक<input required type="date" value={entryDate} onChange={e => setEntryDate(e.target.value)} style={fieldStyle} /></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>वस्तू / सेवा<input required value={item} onChange={e => setItem(e.target.value)} placeholder="वस्तूचे नाव" style={fieldStyle} /></label>
@@ -573,6 +587,21 @@ function App() {
         </section>
 
         <section style={{ ...styles.panel, marginBottom: "24px" }}>
+          <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>🏢 व्यवसायाची माहिती (बिलासाठी)</h2>
+          <p style={{ ...styles.muted, fontSize: "12px", lineHeight: 1.5 }}>ही माहिती तुमच्या मोबाईलमध्ये जतन होईल आणि PDF मसुद्यात दिसेल. अधिकृत बिलापूर्वी तपशील तपासा.</p>
+          <form onSubmit={saveBusinessProfile}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: "9px" }}>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>व्यवसायाचे कायदेशीर नाव<input value={businessProfile.name || ""} onChange={e => setBusinessProfile(p => ({ ...p, name: e.target.value }))} placeholder="व्यवसायाचे नाव" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>GSTIN<input value={businessProfile.gstin || ""} onChange={e => setBusinessProfile(p => ({ ...p, gstin: e.target.value.toUpperCase() }))} placeholder="GSTIN" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>मोबाईल<input value={businessProfile.phone || ""} onChange={e => setBusinessProfile(p => ({ ...p, phone: e.target.value }))} placeholder="मोबाईल नंबर" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>राज्य<input value={businessProfile.state || ""} onChange={e => setBusinessProfile(p => ({ ...p, state: e.target.value }))} placeholder="उदा. Maharashtra" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px", gridColumn: "1 / -1" }}>पूर्ण पत्ता<input value={businessProfile.address || ""} onChange={e => setBusinessProfile(p => ({ ...p, address: e.target.value }))} placeholder="दुकान / व्यवसायाचा पूर्ण पत्ता" style={fieldStyle} /></label>
+            </div>
+            <button type="submit" style={{ ...styles.button, width: "100%", marginTop: "10px" }}>व्यवसायाची माहिती जतन करा</button>
+          </form>
+        </section>
+
+        <section style={{ ...styles.panel, marginBottom: "24px" }}>
           <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>👥 ग्राहक / पुरवठादार मास्टर</h2>
           <form onSubmit={saveContact}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(135px,1fr))", gap: "9px" }}>
@@ -581,10 +610,11 @@ function App() {
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>मोबाईल<input value={contactPhone} onChange={e => setContactPhone(e.target.value)} placeholder="मोबाईल नंबर" style={fieldStyle} /></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>GSTIN<input value={contactGstin} onChange={e => setContactGstin(e.target.value)} placeholder="ऐच्छिक" style={fieldStyle} /></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पत्ता<input value={contactAddress} onChange={e => setContactAddress(e.target.value)} placeholder="ऐच्छिक" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>राज्य<input value={contactState} onChange={e => setContactState(e.target.value)} placeholder="उदा. Maharashtra" style={fieldStyle} /></label>
             </div>
             <button type="submit" style={{ ...styles.button, width: "100%", marginTop: "10px" }}>＋ पार्टी जतन करा</button>
           </form>
-          {contacts.length > 0 && <div style={{ display: "grid", gap: "8px", marginTop: "12px" }}>{contacts.map(c => <div key={c.id} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "10px", padding: "10px", display: "flex", justifyContent: "space-between", gap: "8px" }}><div><strong>{c.name} · {c.type}</strong><div style={{ ...styles.muted, fontSize: "11px" }}>{[c.phone,c.gstin,c.address].filter(Boolean).join(" · ")}</div></div><button type="button" onClick={() => deleteContact(c.id)} style={{ background: "#482b34", color: "#ffd8dc", border: "1px solid #74454b", borderRadius: "7px", padding: "6px" }}>हटवा</button></div>)}</div>}
+          {contacts.length > 0 && <div style={{ display: "grid", gap: "8px", marginTop: "12px" }}>{contacts.map(c => <div key={c.id} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "10px", padding: "10px", display: "flex", justifyContent: "space-between", gap: "8px" }}><div><strong>{c.name} · {c.type}</strong><div style={{ ...styles.muted, fontSize: "11px" }}>{[c.phone,c.gstin,c.address,c.state].filter(Boolean).join(" · ")}</div></div><button type="button" onClick={() => deleteContact(c.id)} style={{ background: "#482b34", color: "#ffd8dc", border: "1px solid #74454b", borderRadius: "7px", padding: "6px" }}>हटवा</button></div>)}</div>}
         </section>
 
         <section style={{ ...styles.panel, marginBottom: "24px" }}>
