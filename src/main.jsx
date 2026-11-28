@@ -217,6 +217,49 @@ function App() {
     return { ...row, received: paid.received, paid: paid.paid, receivable: row.sales - paid.received, payable: row.purchases - paid.paid };
   }).sort((a, b) => a.name.localeCompare(b.name, "mr"));
 
+  const stockLedger = Object.values(transactions.reduce((groups, row) => {
+    const key = String(row.item || "").trim().toLocaleLowerCase();
+    if (!key) return groups;
+    if (!groups[key]) groups[key] = { item: String(row.item).trim(), purchased: 0, sold: 0 };
+    if (row.type === "खरेदी") groups[key].purchased += Number(row.quantity || 0);
+    if (row.type === "विक्री") groups[key].sold += Number(row.quantity || 0);
+    return groups;
+  }, {})).map(row => ({ ...row, stock: row.purchased - row.sold }))
+    .sort((a, b) => a.item.localeCompare(b.item, "mr"));
+
+  function exportMonthlyReport() {
+    const rows = [
+      ["महिना", reportMonth],
+      ["विक्री करपात्र रक्कम", monthSalesTaxable],
+      ["खरेदी करपात्र रक्कम", monthPurchaseTaxable],
+      ["इतर खर्च", monthExpenseTotal],
+      ["नफा / तोटा अंदाज", monthProfitEstimate],
+      ["विक्री GST", monthSalesGST],
+      ["खरेदी GST", monthPurchaseGST],
+      ["GST फरक (अंदाजे)", monthSalesGST - monthPurchaseGST]
+    ];
+    const csv = rows.map(line => line.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\\r\\n");
+    const blob = new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "niranjan-monthly-report-" + reportMonth + ".csv"; link.click();
+    URL.revokeObjectURL(url);
+    setNotice("महिन्याचा रिपोर्ट डाउनलोड सुरू झाला.");
+  }
+
+  function exportExpensesReport() {
+    if (!expenses.length) { setNotice("डाउनलोड करण्यासाठी खर्च नोंदी नाहीत."); return; }
+    const columns = ["दिनांक", "खर्चाचे नाव", "प्रकार", "रक्कम", "नोंद"];
+    const rows = expenses.map(row => [row.date, row.name, row.category, row.amount, row.note]);
+    const csv = [columns, ...rows].map(line => line.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\\r\\n");
+    const blob = new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "niranjan-other-expenses.csv"; link.click();
+    URL.revokeObjectURL(url);
+    setNotice("इतर खर्च रिपोर्ट डाउनलोड सुरू झाला.");
+  }
+
   function exportTransactions() {
     if (!transactions.length) {
       setNotice("डाउनलोड करण्यासाठी अजून नोंदी नाहीत.");
@@ -431,6 +474,15 @@ function App() {
         </section>
 
         <section style={{ ...styles.panel, marginBottom: "24px" }}>
+          <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>📦 स्टॉक सारांश</h2>
+          <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 12px" }}>जतन केलेल्या खरेदी व विक्री नोंदींवरून वस्तूनुसार उपलब्ध प्रमाणाचा प्राथमिक अंदाज.</p>
+          {stockLedger.length === 0 ? <p style={styles.muted}>स्टॉक पाहण्यासाठी आधी खरेदी / विक्री नोंदी जतन करा.</p> : <div style={{ display: "grid", gap: "8px" }}>
+            {stockLedger.map(row => <div key={row.item.toLocaleLowerCase()} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "10px", padding: "11px", display: "flex", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}><div><strong>{row.item}</strong><div style={{ ...styles.muted, fontSize: "11px" }}>खरेदी {row.purchased} · विक्री {row.sold}</div></div><strong style={{ color: row.stock < 0 ? "#ffb2a9" : "#83d9ad" }}>शिल्लक: {row.stock}</strong></div>)}
+          </div>}
+          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "10px" }}>टीप: हा खरेदी-विक्री नोंदींवर आधारित साधा प्रमाण हिशोब आहे. सुरुवातीचा स्टॉक, युनिट, तुटफूट, परतावा आणि गोदामनिहाय स्टॉक यात नाही.</p>
+        </section>
+
+        <section style={{ ...styles.panel, marginBottom: "24px" }}>
           <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>🧾 इतर खर्च व्यवस्थापन</h2>
           <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 14px" }}>भाडे, पगार, वीज, वाहतूक आणि इतर खर्च स्वतंत्र नोंदवा.</p>
           <form onSubmit={saveExpense}>
@@ -497,6 +549,8 @@ function App() {
           </div>
           <button type="button" onClick={exportTransactions} style={{ ...styles.button, width: "100%", marginTop: "14px" }}>⬇️ विक्री-खरेदी रिपोर्ट डाउनलोड (CSV / Excel)</button>
           <button type="button" onClick={exportPurchaseReport} style={{ ...styles.button, width: "100%", marginTop: "10px", background: "#176b62" }}>⬇️ खरेदी रिपोर्ट डाउनलोड (CSV / Excel)</button>
+          <button type="button" onClick={exportMonthlyReport} style={{ ...styles.button, width: "100%", marginTop: "10px", background: "#245f86" }}>⬇️ निवडलेल्या महिन्याचा रिपोर्ट डाउनलोड (CSV)</button>
+          <button type="button" onClick={exportExpensesReport} style={{ ...styles.button, width: "100%", marginTop: "10px", background: "#176b62" }}>⬇️ इतर खर्च रिपोर्ट डाउनलोड (CSV)</button>
           <button type="button" onClick={exportFullBackup} style={{ ...styles.button, width: "100%", marginTop: "10px", background: "#5b4b91" }}>⬇️ पूर्ण डेटा बॅकअप डाउनलोड (JSON)</button>
           <label style={{ display: "block", marginTop: "10px", color: "#b8d4e8", fontSize: "12px" }}>बॅकअपमधून डेटा परत आणा
             <input type="file" accept=".json,application/json" onChange={importFullBackup} style={{ ...fieldStyle, padding: "8px" }} />
