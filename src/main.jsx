@@ -8,7 +8,7 @@ const agents = [
   { icon: "📊", name: "Excel Agent", desc: "Excel, रिपोर्ट आणि Data Analysis", prompt: "माझ्या डेटावर Excel रिपोर्ट तयार करा" },
   { icon: "📄", name: "PDF & Documents", desc: "PDF, Word आणि कागदपत्रे", prompt: "माझे कागदपत्र तयार करा" },
   { icon: "📽️", name: "PPT Agent", desc: "प्रेझेंटेशन आणि स्लाइड्स", prompt: "माझे Presentation तयार करा" },
-  { icon: "🎨", name: "Design Agent", desc: "नावावरून Logo संकल्पना, रंग, लेआउट आणि इमेज-जनरेशन Prompt", prompt: "माझ्या दिलेल्या नावावरून लोगोची संकल्पना, रंगसंगती, फॉन्ट, लेआउट आणि प्रतिमा तयार करण्यासाठी स्पष्ट Prompt तयार करा. नाव: [तुमचे नाव येथे लिहा]. लक्षात ठेवा: सध्या हा विभाग डिझाइनची कल्पना आणि Prompt देतो; वेबसाइटमध्ये थेट इमेज रेंडरिंग जोडलेले नाही." },
+  { icon: "🎨", name: "Design Agent", desc: "मोफत लोगो डिझाइन तयार करा आणि SVG डाउनलोड करा", prompt: "माझ्या ब्रँडसाठी लोगोची संकल्पना, रंगसंगती आणि फॉन्ट सुचवा." },
   { icon: "🎬", name: "Video Agent", desc: "व्हिडिओ आणि जाहिरात संकल्पना", prompt: "माझ्यासाठी जाहिरात व्हिडिओची योजना करा" },
   { icon: "📱", name: "Social Media", desc: "Instagram पोस्ट आणि मार्केटिंग", prompt: "माझ्या व्यवसायासाठी Instagram पोस्ट तयार करा" },
   { icon: "🌐", name: "Website Agent", desc: "वेबसाइट आणि वेब अॅप विकास", prompt: "माझ्यासाठी वेबसाइट तयार करा" },
@@ -18,6 +18,10 @@ const agents = [
 
 function App() {
   const [message, setMessage] = useState("");
+  const [logoName, setLogoName] = useState("");
+  const [logoStyle, setLogoStyle] = useState("गोल");
+  const [logoColor, setLogoColor] = useState("#1689e8");
+  const [logoSvg, setLogoSvg] = useState("");
   const [active, setActive] = useState("सर्व Agents");
   const [notice, setNotice] = useState("");
   const [reply, setReply] = useState("");
@@ -382,6 +386,35 @@ function App() {
     setNotice("खरेदी / खर्च रिपोर्ट डाउनलोड सुरू झाली.");
   }
 
+  function generateFreeLogo(e) {
+    e.preventDefault();
+    const name = logoName.trim().slice(0, 36);
+    if (!name) { setNotice("कृपया लोगोचे नाव लिहा."); return; }
+    const safe = value => String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[ch]));
+    const initials = safe(name.split(/\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase());
+    const label = safe(name);
+    const color = /^#[0-9a-fA-F]{6}$/.test(logoColor) ? logoColor : "#1689e8";
+    let mark = "";
+    if (logoStyle === "गोल") mark = '<circle cx="120" cy="105" r="62" fill="' + color + '"/><circle cx="120" cy="105" r="49" fill="none" stroke="#ffffff" stroke-width="3" opacity=".8"/><text x="120" y="119" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="700" fill="#ffffff">' + initials + '</text>';
+    else if (logoStyle === "शील्ड") mark = '<path d="M120 35 L178 58 L170 125 Q155 163 120 180 Q85 163 70 125 L62 58 Z" fill="' + color + '"/><text x="120" y="119" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="700" fill="#ffffff">' + initials + '</text>';
+    else mark = '<rect x="58" y="48" width="124" height="114" rx="24" fill="' + color + '"/><text x="120" y="119" text-anchor="middle" font-family="Arial,sans-serif" font-size="42" font-weight="700" fill="#ffffff">' + initials + '</text>';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420"><rect width="640" height="420" rx="28" fill="#ffffff"/><g transform="translate(200 0)">' + mark + '</g><text x="320" y="265" text-anchor="middle" font-family="Arial,sans-serif" font-size="34" font-weight="700" fill="#172536">' + label + '</text><path d="M220 290 H420" stroke="' + color + '" stroke-width="5" stroke-linecap="round"/><text x="320" y="330" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" letter-spacing="3" fill="#64748b">YOUR BRAND</text></svg>';
+    setLogoSvg(svg);
+    setNotice("तुमचा मोफत लोगो तयार झाला. खाली SVG डाउनलोड करा.");
+  }
+
+  function downloadFreeLogo() {
+    if (!logoSvg) { setNotice("आधी लोगो तयार करा."); return; }
+    const blob = new Blob([logoSvg], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = (logoName.trim().replace(/[^a-z0-9अ-ह_-]+/gi, "-") || "niranjan-logo") + ".svg";
+    link.click();
+    URL.revokeObjectURL(url);
+    setNotice("लोगो SVG फाइल डाउनलोड झाली.");
+  }
+
   const visibleAgents = useMemo(() => {
     if (active === "Business") return agents.filter(a => ["GST & Tax", "Sale-Purchase", "Excel Agent", "Letter Agent"].includes(a.name));
     if (active === "Create") return agents.filter(a => !["GST & Tax", "Sale-Purchase"].includes(a.name));
@@ -653,6 +686,30 @@ function App() {
             {expenses.length === 0 ? <p style={styles.muted}>अजून खर्च नोंदी नाहीत.</p> : expenses.slice(0, 30).map(row => <div key={row.id} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "10px", padding: "11px", marginTop: "8px", display: "flex", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}><div><strong>{row.name} · {row.category}</strong><div style={{ ...styles.muted, fontSize: "12px" }}>{row.date}{row.note ? " · " + row.note : ""}</div></div><div><strong>₹{Number(row.amount).toFixed(2)}</strong> <button type="button" onClick={() => deleteExpense(row.id)} style={{ background: "#482b34", color: "#ffd8dc", border: "1px solid #74454b", borderRadius: "7px", padding: "6px" }}>हटवा</button></div></div>)}
           </div>
           <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>टीप: इतर खर्च नोंदींमध्ये GST/ITC वर्गीकरण नाही; अधिकृत हिशोबासाठी पावत्या व करपात्रता तपासा.</p>
+        </section>
+
+        <section style={{ ...styles.panel, marginBottom: "24px" }}>
+          <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>🎨 मोफत Logo Maker</h2>
+          <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 13px" }}>नाव लिहा, डिझाइनचा आकार व रंग निवडा आणि लगेच लोगो तयार करून SVG फाइल डाउनलोड करा. ही सुविधा वेबसाइटमध्येच चालते; API की किंवा पैसे लागत नाहीत.</p>
+          <form onSubmit={generateFreeLogo}>
+            <label style={{ display: "block", color: "#b8d4e8", fontSize: "12px" }}>ब्रँड / दुकान / व्यवसायाचे नाव
+              <input value={logoName} onChange={e => setLogoName(e.target.value)} maxLength={36} placeholder="उदा. NIRANJAN STORES" style={fieldStyle} />
+            </label>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: "10px", marginTop: "10px" }}>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>लोगोचा आकार
+                <select value={logoStyle} onChange={e => setLogoStyle(e.target.value)} style={fieldStyle}><option>गोल</option><option>शील्ड</option><option>चौकोनी</option></select>
+              </label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>मुख्य रंग
+                <select value={logoColor} onChange={e => setLogoColor(e.target.value)} style={fieldStyle}><option value="#1689e8">निळा</option><option value="#16845b">हिरवा</option><option value="#8b5cf6">जांभळा</option><option value="#d97706">केशरी</option><option value="#dc3655">लाल</option><option value="#172536">काळा</option></select>
+              </label>
+            </div>
+            <button type="submit" style={{ ...styles.button, width: "100%", marginTop: "12px" }}>✨ मोफत लोगो तयार करा</button>
+          </form>
+          {logoSvg && <div style={{ marginTop: "14px", background: "#ffffff", borderRadius: "12px", padding: "8px", textAlign: "center" }}>
+            <img alt="तयार केलेला लोगो" src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(logoSvg)} style={{ display: "block", width: "100%", maxWidth: "520px", margin: "0 auto", height: "auto" }} />
+            <button type="button" onClick={downloadFreeLogo} style={{ ...styles.button, width: "100%", marginTop: "8px" }}>⬇️ लोगो डाउनलोड करा (SVG)</button>
+          </div>}
+          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "10px" }}>टीप: हा मोफत टेम्पलेट-आधारित लोगो जनरेटर आहे; फोटोसारख्या AI प्रतिमा किंवा प्रगत चित्रनिर्मिती नाही. SVG फाइल अनेक डिझाइन अॅपमध्ये उघडता येते.</p>
         </section>
 
         <section style={{ marginBottom: "24px" }}>
