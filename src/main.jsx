@@ -54,6 +54,30 @@ function App() {
     if (window.confirm("ही नोंद हटवायची आहे का?")) setTransactions(prev => prev.filter(row => row.id !== id));
   }
 
+  const salesRows = transactions.filter(row => row.type === "विक्री");
+  const purchaseRows = transactions.filter(row => row.type === "खरेदी");
+  const salesTotal = salesRows.reduce((sum, row) => sum + Number(row.total || 0), 0);
+  const purchaseTotal = purchaseRows.reduce((sum, row) => sum + Number(row.total || 0), 0);
+  const salesGST = salesRows.reduce((sum, row) => sum + Number(row.gst || 0), 0);
+  const purchaseGST = purchaseRows.reduce((sum, row) => sum + Number(row.gst || 0), 0);
+  function exportTransactions() {
+    if (!transactions.length) {
+      setNotice("डाउनलोड करण्यासाठी अजून नोंदी नाहीत.");
+      return;
+    }
+    const columns = ["प्रकार", "दिनांक", "पार्टी", "बिल क्रमांक", "वस्तू", "प्रमाण", "दर", "GST दर", "करपात्र रक्कम", "GST रक्कम", "एकूण"];
+    const rows = transactions.map(row => [row.type, row.date, row.party, row.invoice, row.item, row.quantity, row.rate, row.gstRate + "%", row.taxable, row.gst, row.total]);
+    const csv = [columns, ...rows].map(line => line.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\\r\\n");
+    const blob = new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "niranjan-sale-purchase-report.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+    setNotice("रिपोर्ट डाउनलोड सुरू झाली.");
+  }
+
   const visibleAgents = useMemo(() => {
     if (active === "Business") return agents.filter(a => ["GST & Tax", "Sale-Purchase", "Excel Agent", "Letter Agent"].includes(a.name));
     if (active === "Create") return agents.filter(a => !["GST & Tax", "Sale-Purchase"].includes(a.name));
@@ -190,11 +214,19 @@ function App() {
         </section>
 
         <section style={{ ...styles.panel, marginBottom: "20px" }}>
-          <h2 style={{ margin: "0 0 8px", fontSize: "19px" }}>📈 Business Overview</h2>
-          <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 14px" }}>तुमचा व्यवसाय डेटा जोडल्यावर येथे विक्री, खरेदी, स्टॉक आणि GST ची माहिती दिसेल.</p>
+          <h2 style={{ margin: "0 0 8px", fontSize: "19px" }}>📈 Business Overview आणि रिपोर्ट</h2>
+          <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 14px" }}>सेव्ह केलेल्या विक्री-खरेदी नोंदींवर आधारित एकत्रित सारांश.</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: "10px" }}>
-            {["एकूण विक्री", "एकूण खरेदी", "स्टॉक", "GST देय"].map(label => <div key={label} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "12px", padding: "13px" }}><div style={{ color: "#a9bfd4", fontSize: "12px" }}>{label}</div><div style={{ fontSize: "18px", fontWeight: 700, marginTop: "8px" }}>—</div><div style={{ color: "#7898b4", fontSize: "10px", marginTop: "4px" }}>डेटा जोडलेला नाही</div></div>)}
+            {[
+              ["एकूण विक्री", salesTotal, salesRows.length + " नोंदी"],
+              ["एकूण खरेदी", purchaseTotal, purchaseRows.length + " नोंदी"],
+              ["विक्रीवरील GST", salesGST, "नोंदींमधील GST"],
+              ["खरेदीवरील GST", purchaseGST, "नोंदींमधील GST"],
+              ["GST फरक (अंदाजे)", salesGST - purchaseGST, "फक्त साधा फरक"]
+            ].map(([label, amount, detail]) => <div key={label} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "12px", padding: "13px" }}><div style={{ color: "#a9bfd4", fontSize: "12px" }}>{label}</div><div style={{ fontSize: "18px", fontWeight: 700, marginTop: "8px" }}>₹{Number(amount).toFixed(2)}</div><div style={{ color: "#7898b4", fontSize: "10px", marginTop: "4px" }}>{detail}</div></div>)}
           </div>
+          <button type="button" onClick={exportTransactions} style={{ ...styles.button, width: "100%", marginTop: "14px" }}>⬇️ विक्री-खरेदी रिपोर्ट डाउनलोड (CSV / Excel)</button>
+          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>महत्त्वाचे: हा नोंदींवर आधारित प्राथमिक सारांश आहे; अधिकृत GST रिटर्न किंवा करदेयक गणना नाही. CGST/SGST/IGST, ठिकाणानुसार कर, सवलती आणि इतर नियम अद्याप समाविष्ट नाहीत. डेटा सध्या फक्त या ब्राउझरमध्ये आहे.</p>
         </section>
 
         <footer style={{ textAlign: "center", color: "#7898b4", fontSize: "11px", padding: "12px 0 22px" }}>NIRANJAN SUPER AI © 2026 · तुमचे काम, एकाच ठिकाणी</footer>
