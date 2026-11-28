@@ -27,6 +27,16 @@ function App() {
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [selectedPurchaseInvoiceId, setSelectedPurchaseInvoiceId] = useState("");
   const [reportMonth, setReportMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [expenseName, setExpenseName] = useState("");
+  const [expenseCategory, setExpenseCategory] = useState("भाडे");
+  const [expenseAmount, setExpenseAmount] = useState("");
+  const [expenseDate, setExpenseDate] = useState(new Date().toISOString().slice(0, 10));
+  const [expenseNote, setExpenseNote] = useState("");
+  const [expenses, setExpenses] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("niranjan_expenses") || "[]"); }
+    catch { return []; }
+  });
+  useEffect(() => { localStorage.setItem("niranjan_expenses", JSON.stringify(expenses)); }, [expenses]);
   const [party, setParty] = useState("");
   const [invoice, setInvoice] = useState("");
   const [item, setItem] = useState("");
@@ -127,8 +137,53 @@ function App() {
   const monthPurchaseTaxable = monthPurchases.reduce((sum, row) => sum + Number(row.taxable || 0), 0);
   const monthSalesGST = monthSales.reduce((sum, row) => sum + Number(row.gst || 0), 0);
   const monthPurchaseGST = monthPurchases.reduce((sum, row) => sum + Number(row.gst || 0), 0);
-  const monthProfitEstimate = monthSalesTaxable - monthPurchaseTaxable;
+  const monthExpenseRows = expenses.filter(row => String(row.date || "").slice(0, 7) === reportMonth);
+  const monthExpenseTotal = monthExpenseRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const monthProfitEstimate = monthSalesTaxable - monthPurchaseTaxable - monthExpenseTotal;
   const monthExpensePayments = payments.filter(row => String(row.date || "").slice(0, 7) === reportMonth && row.type === "पुरवठादाराला दिले").reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  function saveExpense(e) {
+    e.preventDefault();
+    if (!expenseName.trim() || !(Number(expenseAmount) > 0)) {
+      setNotice("खर्चाचे नाव आणि शून्यापेक्षा जास्त रक्कम भरा.");
+      return;
+    }
+    const record = { id: Date.now(), name: expenseName.trim(), category: expenseCategory, amount: Number(expenseAmount), date: expenseDate, note: expenseNote.trim() };
+    setExpenses(prev => [record, ...prev]);
+    setExpenseName(""); setExpenseAmount(""); setExpenseNote("");
+    setNotice("खर्चाची नोंद जतन झाली.");
+  }
+  function deleteExpense(id) {
+    if (window.confirm("हा खर्च हटवायचा आहे का?")) setExpenses(prev => prev.filter(row => row.id !== id));
+  }
+  function exportFullBackup() {
+    const backup = { app: "NIRANJAN SUPER AI", version: 1, exportedAt: new Date().toISOString(), transactions, payments, expenses };
+    const blob = new Blob(["\\uFEFF" + JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "niranjan-super-ai-backup.json"; link.click();
+    URL.revokeObjectURL(url);
+    setNotice("पूर्ण बॅकअप डाउनलोड सुरू झाला. फाइल सुरक्षित ठेवा.");
+  }
+  async function importFullBackup(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const backup = JSON.parse(await file.text());
+      if (backup?.app !== "NIRANJAN SUPER AI" || !Array.isArray(backup.transactions) || !Array.isArray(backup.payments) || !Array.isArray(backup.expenses)) {
+        throw new Error("ही NIRANJAN SUPER AI ची योग्य बॅकअप फाइल नाही.");
+      }
+      if (!window.confirm("बॅकअपमधील नोंदी सध्याच्या नोंदींच्या जागी आणायच्या आहेत का? आधीचा डेटा बदलला जाईल.")) return;
+      setTransactions(backup.transactions);
+      setPayments(backup.payments);
+      setExpenses(backup.expenses);
+      setNotice("बॅकअपमधील विक्री, खरेदी, पेमेंट आणि खर्च नोंदी परत आणल्या.");
+    } catch (error) {
+      setNotice(error.message || "बॅकअप फाइल वाचता आली नाही.");
+    } finally {
+      event.target.value = "";
+    }
+  }
+
   function savePayment(e) {
     e.preventDefault();
     if (!paymentParty.trim() || !(Number(paymentAmount) > 0)) {
@@ -375,6 +430,25 @@ function App() {
           <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>टीप: पेमेंट नोंदी स्थानिक ब्राउझरमध्ये साठवल्या जातात. एकाच पार्टीचे नाव व्यवहार आणि पेमेंटमध्ये सारखे लिहा. ही प्राथमिक बाकी गणना आहे; बिलनिहाय जुळवणी किंवा बँक पडताळणी नाही.</p>
         </section>
 
+        <section style={{ ...styles.panel, marginBottom: "24px" }}>
+          <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>🧾 इतर खर्च व्यवस्थापन</h2>
+          <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 14px" }}>भाडे, पगार, वीज, वाहतूक आणि इतर खर्च स्वतंत्र नोंदवा.</p>
+          <form onSubmit={saveExpense}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: "10px" }}>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>खर्चाचे नाव<input required value={expenseName} onChange={e => setExpenseName(e.target.value)} placeholder="उदा. दुकान भाडे" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>प्रकार<select value={expenseCategory} onChange={e => setExpenseCategory(e.target.value)} style={fieldStyle}><option>भाडे</option><option>पगार</option><option>वीज</option><option>वाहतूक</option><option>फोन / इंटरनेट</option><option>दुरुस्ती</option><option>कार्यालयीन खर्च</option><option>इतर</option></select></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>रक्कम (₹)<input required type="number" min="0.01" step="0.01" value={expenseAmount} onChange={e => setExpenseAmount(e.target.value)} placeholder="उदा. 1500" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>दिनांक<input required type="date" value={expenseDate} onChange={e => setExpenseDate(e.target.value)} style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>नोंद (ऐच्छिक)<input value={expenseNote} onChange={e => setExpenseNote(e.target.value)} placeholder="पावती / तपशील" style={fieldStyle} /></label>
+            </div>
+            <button type="submit" style={{ ...styles.button, width: "100%", marginTop: "12px" }}>＋ खर्च जतन करा</button>
+          </form>
+          <div style={{ marginTop: "15px" }}><strong>अलीकडील खर्च ({expenses.length})</strong>
+            {expenses.length === 0 ? <p style={styles.muted}>अजून खर्च नोंदी नाहीत.</p> : expenses.slice(0, 30).map(row => <div key={row.id} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "10px", padding: "11px", marginTop: "8px", display: "flex", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}><div><strong>{row.name} · {row.category}</strong><div style={{ ...styles.muted, fontSize: "12px" }}>{row.date}{row.note ? " · " + row.note : ""}</div></div><div><strong>₹{Number(row.amount).toFixed(2)}</strong> <button type="button" onClick={() => deleteExpense(row.id)} style={{ background: "#482b34", color: "#ffd8dc", border: "1px solid #74454b", borderRadius: "7px", padding: "6px" }}>हटवा</button></div></div>)}
+          </div>
+          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>टीप: इतर खर्च नोंदींमध्ये GST/ITC वर्गीकरण नाही; अधिकृत हिशोबासाठी पावत्या व करपात्रता तपासा.</p>
+        </section>
+
         <section style={{ marginBottom: "24px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: "10px", flexWrap: "wrap", marginBottom: "13px" }}>
             <div><h2 style={{ margin: "0 0 5px", fontSize: "21px" }}>तुमचे AI विभाग</h2><p style={{ ...styles.muted, margin: 0, fontSize: "13px" }}>कामानुसार विभाग निवडा.</p></div>
@@ -406,10 +480,10 @@ function App() {
                 ["विक्री GST", monthSalesGST, "नोंदींमधील GST"],
                 ["खरेदी GST", monthPurchaseGST, "नोंदींमधील GST"],
                 ["GST फरक (अंदाजे)", monthSalesGST - monthPurchaseGST, "इनपुट/आउटपुट तपासणी आवश्यक"],
-                ["नफा अंदाज (करापूर्वी)", monthProfitEstimate, "विक्री करपात्र − खरेदी करपात्र"]
+                ["इतर खर्च", monthExpenseTotal, monthExpenseRows.length + " नोंदी"],\n                ["नफा अंदाज (करापूर्वी)", monthProfitEstimate, "विक्री − खरेदी − इतर खर्च"]
               ].map(([label, amount, detail]) => <div key={label} style={{ background: "#102b45", border: "1px solid #294965", borderRadius: "10px", padding: "11px" }}><div style={{ color: "#a9bfd4", fontSize: "11px" }}>{label}</div><div style={{ fontSize: "16px", fontWeight: 750, marginTop: "7px" }}>₹{Number(amount).toFixed(2)}</div><div style={{ color: "#7898b4", fontSize: "10px", marginTop: "4px" }}>{detail}</div></div>)}
             </div>
-            <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, margin: "12px 0 0" }}>टीप: हा नफा केवळ विक्री व खरेदीच्या करपात्र रकमेतील फरक आहे. भाडे, पगार, वीज, वाहतूक, इतर खर्च, स्टॉकमधील बदल आणि इतर बाबी वजा केलेल्या नाहीत; त्यामुळे हा अंतिम नफा/तोटा नाही. GST फरकही अधिकृत करदेयक नाही.</p>
+            <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, margin: "12px 0 0" }}>टीप: हा प्राथमिक अंदाज आहे. नोंदवलेले इतर खर्च वजा केले आहेत; मात्र स्टॉकमधील बदल, घसारा, व्याज, इतर कर व लेखापरीक्षण समाविष्ट नाही. GST फरक अधिकृत करदेयक नाही.</p>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: "10px" }}>
             {[
@@ -421,7 +495,11 @@ function App() {
             ].map(([label, amount, detail]) => <div key={label} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "12px", padding: "13px" }}><div style={{ color: "#a9bfd4", fontSize: "12px" }}>{label}</div><div style={{ fontSize: "18px", fontWeight: 700, marginTop: "8px" }}>₹{Number(amount).toFixed(2)}</div><div style={{ color: "#7898b4", fontSize: "10px", marginTop: "4px" }}>{detail}</div></div>)}
           </div>
           <button type="button" onClick={exportTransactions} style={{ ...styles.button, width: "100%", marginTop: "14px" }}>⬇️ विक्री-खरेदी रिपोर्ट डाउनलोड (CSV / Excel)</button>
-          <button type="button" onClick={exportPurchaseReport} style={{ ...styles.button, width: "100%", marginTop: "10px", background: "#176b62" }}>⬇️ खरेदी / खर्च रिपोर्ट डाउनलोड (CSV / Excel)</button>
+          <button type="button" onClick={exportPurchaseReport} style={{ ...styles.button, width: "100%", marginTop: "10px", background: "#176b62" }}>⬇️ खरेदी रिपोर्ट डाउनलोड (CSV / Excel)</button>
+          <button type="button" onClick={exportFullBackup} style={{ ...styles.button, width: "100%", marginTop: "10px", background: "#5b4b91" }}>⬇️ पूर्ण डेटा बॅकअप डाउनलोड (JSON)</button>
+          <label style={{ display: "block", marginTop: "10px", color: "#b8d4e8", fontSize: "12px" }}>बॅकअपमधून डेटा परत आणा
+            <input type="file" accept=".json,application/json" onChange={importFullBackup} style={{ ...fieldStyle, padding: "8px" }} />
+          </label>
           <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>महत्त्वाचे: हा नोंदींवर आधारित प्राथमिक सारांश आहे; अधिकृत GST रिटर्न किंवा करदेयक गणना नाही. CGST/SGST/IGST, ठिकाणानुसार कर, सवलती आणि इतर नियम अद्याप समाविष्ट नाहीत. डेटा सध्या फक्त या ब्राउझरमध्ये आहे.</p>
         </section>
 
