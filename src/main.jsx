@@ -168,7 +168,7 @@ function App() {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
-      const backup = JSON.parse(await file.text());
+      const backup = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
       if (backup?.app !== "NIRANJAN SUPER AI" || !Array.isArray(backup.transactions) || !Array.isArray(backup.payments) || !Array.isArray(backup.expenses)) {
         throw new Error("ही NIRANJAN SUPER AI ची योग्य बॅकअप फाइल नाही.");
       }
@@ -480,7 +480,8 @@ function App() {
                 ["विक्री GST", monthSalesGST, "नोंदींमधील GST"],
                 ["खरेदी GST", monthPurchaseGST, "नोंदींमधील GST"],
                 ["GST फरक (अंदाजे)", monthSalesGST - monthPurchaseGST, "इनपुट/आउटपुट तपासणी आवश्यक"],
-                ["इतर खर्च", monthExpenseTotal, monthExpenseRows.length + " नोंदी"],\n                ["नफा अंदाज (करापूर्वी)", monthProfitEstimate, "विक्री − खरेदी − इतर खर्च"]
+                ["इतर खर्च", monthExpenseTotal, monthExpenseRows.length + " नोंदी"],
+                ["नफा अंदाज (करापूर्वी)", monthProfitEstimate, "विक्री − खरेदी − इतर खर्च"]
               ].map(([label, amount, detail]) => <div key={label} style={{ background: "#102b45", border: "1px solid #294965", borderRadius: "10px", padding: "11px" }}><div style={{ color: "#a9bfd4", fontSize: "11px" }}>{label}</div><div style={{ fontSize: "16px", fontWeight: 750, marginTop: "7px" }}>₹{Number(amount).toFixed(2)}</div><div style={{ color: "#7898b4", fontSize: "10px", marginTop: "4px" }}>{detail}</div></div>)}
             </div>
             <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, margin: "12px 0 0" }}>टीप: हा प्राथमिक अंदाज आहे. नोंदवलेले इतर खर्च वजा केले आहेत; मात्र स्टॉकमधील बदल, घसारा, व्याज, इतर कर व लेखापरीक्षण समाविष्ट नाही. GST फरक अधिकृत करदेयक नाही.</p>
