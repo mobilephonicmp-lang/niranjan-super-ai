@@ -31,6 +31,17 @@ function App() {
   const [rate, setRate] = useState("");
   const [gstRate, setGstRate] = useState("18");
   const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paymentParty, setPaymentParty] = useState("");
+  const [paymentType, setPaymentType] = useState("ग्राहकाकडून मिळाले");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentMode, setPaymentMode] = useState("UPI");
+  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paymentNote, setPaymentNote] = useState("");
+  const [payments, setPayments] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("niranjan_payments") || "[]"); }
+    catch { return []; }
+  });
+  useEffect(() => { localStorage.setItem("niranjan_payments", JSON.stringify(payments)); }, [payments]);
   const [transactions, setTransactions] = useState(() => {
     try { return JSON.parse(localStorage.getItem("niranjan_transactions") || "[]"); }
     catch { return []; }
@@ -60,6 +71,27 @@ function App() {
   const purchaseTotal = purchaseRows.reduce((sum, row) => sum + Number(row.total || 0), 0);
   const salesGST = salesRows.reduce((sum, row) => sum + Number(row.gst || 0), 0);
   const purchaseGST = purchaseRows.reduce((sum, row) => sum + Number(row.gst || 0), 0);
+  function savePayment(e) {
+    e.preventDefault();
+    if (!paymentParty.trim() || !(Number(paymentAmount) > 0)) {
+      setNotice("पार्टीचे नाव आणि शून्यापेक्षा जास्त पेमेंट रक्कम भरा.");
+      return;
+    }
+    const record = { id: Date.now(), party: paymentParty.trim(), type: paymentType, amount: Number(paymentAmount), mode: paymentMode, date: paymentDate, note: paymentNote.trim() };
+    setPayments(prev => [record, ...prev]);
+    setPaymentAmount(""); setPaymentNote("");
+    setNotice("पेमेंट नोंद जतन झाली. डेटा याच ब्राउझरमध्ये साठवला आहे.");
+  }
+  function deletePayment(id) {
+    if (window.confirm("ही पेमेंट नोंद हटवायची आहे का?")) setPayments(prev => prev.filter(row => row.id !== id));
+  }
+  const paymentTotals = payments.reduce((groups, row) => {
+    const key = String(row.party || "").trim().toLocaleLowerCase();
+    if (!groups[key]) groups[key] = { received: 0, paid: 0 };
+    if (row.type === "ग्राहकाकडून मिळाले") groups[key].received += Number(row.amount || 0);
+    if (row.type === "पुरवठादाराला दिले") groups[key].paid += Number(row.amount || 0);
+    return groups;
+  }, {});
   const partyLedger = Object.values(transactions.reduce((groups, row) => {
     const key = String(row.party || "").trim().toLocaleLowerCase();
     if (!groups[key]) groups[key] = { name: String(row.party || "").trim(), sales: 0, purchases: 0, salesCount: 0, purchaseCount: 0, lastDate: row.date || "" };
@@ -67,7 +99,10 @@ function App() {
     if (row.type === "खरेदी") { groups[key].purchases += Number(row.total || 0); groups[key].purchaseCount += 1; }
     if ((row.date || "") > groups[key].lastDate) groups[key].lastDate = row.date;
     return groups;
-  }, {})).sort((a, b) => a.name.localeCompare(b.name, "mr"));
+  }, {})).map(row => {
+    const paid = paymentTotals[row.name.toLocaleLowerCase()] || { received: 0, paid: 0 };
+    return { ...row, received: paid.received, paid: paid.paid, receivable: row.sales - paid.received, payable: row.purchases - paid.paid };
+  }).sort((a, b) => a.name.localeCompare(b.name, "mr"));
 
   function exportTransactions() {
     if (!transactions.length) {
@@ -217,11 +252,31 @@ function App() {
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(110px,1fr))", gap: "8px", marginTop: "11px" }}>
                 <div><div style={{ ...styles.muted, fontSize: "11px" }}>विक्री ({row.salesCount})</div><strong>₹{row.sales.toFixed(2)}</strong></div>
                 <div><div style={{ ...styles.muted, fontSize: "11px" }}>खरेदी ({row.purchaseCount})</div><strong>₹{row.purchases.toFixed(2)}</strong></div>
-                <div><div style={{ ...styles.muted, fontSize: "11px" }}>विक्री − खरेदी</div><strong style={{ color: row.sales - row.purchases >= 0 ? "#83d9ad" : "#ffd18b" }}>₹{(row.sales - row.purchases).toFixed(2)}</strong></div>
+                <div><div style={{ ...styles.muted, fontSize: "11px" }}>ग्राहकाकडून बाकी</div><strong style={{ color: row.receivable > 0 ? "#ffd18b" : "#83d9ad" }}>₹{row.receivable.toFixed(2)}</strong></div><div><div style={{ ...styles.muted, fontSize: "11px" }}>पुरवठादाराला बाकी</div><strong style={{ color: row.payable > 0 ? "#ffd18b" : "#83d9ad" }}>₹{row.payable.toFixed(2)}</strong></div><div><div style={{ ...styles.muted, fontSize: "11px" }}>मिळाले / दिले</div><strong>₹{row.received.toFixed(2)} / ₹{row.paid.toFixed(2)}</strong></div>
               </div>
             </div>)}
           </div>}
-          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>टीप: हे व्यवहारांचे एकत्रित खाते आहे. पैसे मिळाले / दिले यांची नोंद अद्याप नसल्यामुळे ही बाकी रक्कम नाही. एकाच नावाची विक्री-खरेदी एकत्र दाखवली जाते. डेटा या ब्राउझरमध्येच साठवला आहे.</p>
+          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>टीप: ग्राहकाकडून बाकी = विक्री − मिळालेले पैसे; पुरवठादाराला बाकी = खरेदी − दिलेले पैसे. पेमेंटमध्ये पार्टीचे नाव तंतोतंत जुळवा. ही प्राथमिक गणना आहे; बिलनिहाय जुळवणी नाही. डेटा या ब्राउझरमध्येच साठवला आहे.</p>
+        </section>
+
+        <section style={{ ...styles.panel, marginBottom: "24px" }}>
+          <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>💳 Payment Management (पैसे मिळाले / दिले)</h2>
+          <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 14px" }}>ग्राहकाकडून आलेले आणि पुरवठादाराला दिलेले पैसे स्वतंत्रपणे नोंदवा.</p>
+          <form onSubmit={savePayment}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: "10px" }}>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पार्टीचे नाव<input required list="niranjan-party-options" value={paymentParty} onChange={e => setPaymentParty(e.target.value)} placeholder="ग्राहक / पुरवठादार" style={fieldStyle} /><datalist id="niranjan-party-options">{partyLedger.map(row => <option key={row.name} value={row.name} />)}</datalist></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पेमेंट प्रकार<select value={paymentType} onChange={e => setPaymentType(e.target.value)} style={fieldStyle}><option>ग्राहकाकडून मिळाले</option><option>पुरवठादाराला दिले</option></select></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>रक्कम (₹)<input required type="number" min="0.01" step="0.01" value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} placeholder="उदा. 500" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पेमेंट पद्धत<select value={paymentMode} onChange={e => setPaymentMode(e.target.value)} style={fieldStyle}><option>Cash</option><option>UPI</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>दिनांक<input required type="date" value={paymentDate} onChange={e => setPaymentDate(e.target.value)} style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>नोंद (ऐच्छिक)<input value={paymentNote} onChange={e => setPaymentNote(e.target.value)} placeholder="UTR / संदर्भ" style={fieldStyle} /></label>
+            </div>
+            <button type="submit" style={{ ...styles.button, width: "100%", marginTop: "12px" }}>＋ पेमेंट जतन करा</button>
+          </form>
+          <div style={{ marginTop: "16px" }}><h3 style={{ fontSize: "16px" }}>अलीकडील पेमेंट ({payments.length})</h3>
+            {payments.length === 0 ? <p style={styles.muted}>अजून पेमेंट नोंदी नाहीत.</p> : payments.slice(0, 30).map(row => <div key={row.id} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "10px", padding: "11px", marginTop: "8px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}><div><strong>{row.party} · {row.type}</strong><div style={{ ...styles.muted, fontSize: "12px" }}>{row.date} · {row.mode}{row.note ? " · " + row.note : ""}</div></div><div><strong>₹{Number(row.amount).toFixed(2)}</strong> <button type="button" onClick={() => deletePayment(row.id)} style={{ background: "#482b34", color: "#ffd8dc", border: "1px solid #74454b", borderRadius: "7px", padding: "6px" }}>हटवा</button></div></div>)}
+          </div>
+          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>टीप: पेमेंट नोंदी स्थानिक ब्राउझरमध्ये साठवल्या जातात. एकाच पार्टीचे नाव व्यवहार आणि पेमेंटमध्ये सारखे लिहा. ही प्राथमिक बाकी गणना आहे; बिलनिहाय जुळवणी किंवा बँक पडताळणी नाही.</p>
         </section>
 
         <section style={{ marginBottom: "24px" }}>
