@@ -157,7 +157,7 @@ function App() {
   }
   function exportFullBackup() {
     const backup = { app: "NIRANJAN SUPER AI", version: 1, exportedAt: new Date().toISOString(), transactions, payments, expenses };
-    const blob = new Blob(["\\uFEFF" + JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF" + JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url; link.download = "niranjan-super-ai-backup.json"; link.click();
@@ -238,8 +238,8 @@ function App() {
       ["खरेदी GST", monthPurchaseGST],
       ["GST फरक (अंदाजे)", monthSalesGST - monthPurchaseGST]
     ];
-    const csv = rows.map(line => line.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\\r\\n");
-    const blob = new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const csv = rows.map(line => line.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url; link.download = "niranjan-monthly-report-" + reportMonth + ".csv"; link.click();
@@ -251,8 +251,8 @@ function App() {
     if (!expenses.length) { setNotice("डाउनलोड करण्यासाठी खर्च नोंदी नाहीत."); return; }
     const columns = ["दिनांक", "खर्चाचे नाव", "प्रकार", "रक्कम", "नोंद"];
     const rows = expenses.map(row => [row.date, row.name, row.category, row.amount, row.note]);
-    const csv = [columns, ...rows].map(line => line.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\\r\\n");
-    const blob = new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const csv = [columns, ...rows].map(line => line.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url; link.download = "niranjan-other-expenses.csv"; link.click();
@@ -267,8 +267,8 @@ function App() {
     }
     const columns = ["प्रकार", "दिनांक", "पार्टी", "बिल क्रमांक", "वस्तू", "प्रमाण", "दर", "GST दर", "करपात्र रक्कम", "GST रक्कम", "एकूण"];
     const rows = transactions.map(row => [row.type, row.date, row.party, row.invoice, row.item, row.quantity, row.rate, row.gstRate + "%", row.taxable, row.gst, row.total]);
-    const csv = [columns, ...rows].map(line => line.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\\r\\n");
-    const blob = new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const csv = [columns, ...rows].map(line => line.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -285,8 +285,8 @@ function App() {
     }
     const columns = ["दिनांक", "पुरवठादार", "बिल क्रमांक", "वस्तू / सेवा", "प्रमाण", "दर", "GST दर", "करपात्र रक्कम", "GST रक्कम", "एकूण खरेदी"];
     const rows = purchaseRows.map(row => [row.date, row.party, row.invoice, row.item, row.quantity, row.rate, row.gstRate + "%", row.taxable, row.gst, row.total]);
-    const csv = [columns, ...rows].map(line => line.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\\r\\n");
-    const blob = new Blob(["\\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const csv = [columns, ...rows].map(line => line.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
