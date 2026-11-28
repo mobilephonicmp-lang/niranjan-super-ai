@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 const agents = [
@@ -23,6 +23,12 @@ function App() {
   const [logoStyle, setLogoStyle] = useState("गोल");
   const [logoColor, setLogoColor] = useState("#1689e8");
   const [logoSvg, setLogoSvg] = useState("");
+  const [adBrand, setAdBrand] = useState("");
+  const [adHeadline, setAdHeadline] = useState("तुमच्या आवडीचा सुगंध");
+  const [adTagline, setAdTagline] = useState("प्रत्येक क्षणाला खास बनवा");
+  const [adTheme, setAdTheme] = useState("केशरी");
+  const [adPhoto, setAdPhoto] = useState("");
+  const adCanvasRef = useRef(null);
   const [active, setActive] = useState("सर्व Agents");
   const [notice, setNotice] = useState("");
   const [reply, setReply] = useState("");
@@ -404,6 +410,77 @@ function App() {
     setNotice("तुमचा मोफत लोगो तयार झाला. खाली SVG डाउनलोड करा.");
   }
 
+  function handleAdPhoto(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) { setNotice("कृपया फोटो फाइल निवडा."); return; }
+    if (file.size > 8 * 1024 * 1024) { setNotice("फोटो 8 MB पेक्षा लहान निवडा."); return; }
+    const reader = new FileReader();
+    reader.onload = () => setAdPhoto(String(reader.result || ""));
+    reader.onerror = () => setNotice("फोटो वाचता आला नाही. पुन्हा प्रयत्न करा.");
+    reader.readAsDataURL(file);
+  }
+
+  useEffect(() => {
+    const canvas = adCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const palettes = {
+      "केशरी": ["#35120c", "#e87519", "#ffd58a"],
+      "निळा": ["#071d3b", "#1769aa", "#b8e5ff"],
+      "हिरवा": ["#092b20", "#18845b", "#c6f5d7"],
+      "जांभळा": ["#21123c", "#7545a8", "#ead4ff"],
+      "गुलाबी": ["#3d102b", "#c43d78", "#ffd1e4"]
+    };
+    const colors = palettes[adTheme] || palettes["केशरी"];
+    const bg = ctx.createLinearGradient(0, 0, 1080, 1350);
+    bg.addColorStop(0, colors[0]); bg.addColorStop(1, colors[1]);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 1080, 1350);
+    ctx.fillStyle = "rgba(255,255,255,.07)";
+    for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.arc(80 + i * 135, 180 + (i % 3) * 350, 42 + (i % 3) * 18, 0, Math.PI * 2); ctx.fill(); }
+    ctx.strokeStyle = colors[2]; ctx.lineWidth = 5; ctx.strokeRect(34, 34, 1012, 1282);
+    ctx.textAlign = "center"; ctx.fillStyle = colors[2];
+    ctx.font = "bold 42px Arial, sans-serif"; ctx.fillText((adBrand.trim() || "तुमचा ब्रँड").slice(0, 34), 540, 120, 900);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 76px Arial, sans-serif";
+    const headline = adHeadline.trim() || "तुमच्या आवडीचा सुगंध";
+    const words = headline.split(/\s+/); const lines = [""];
+    words.forEach(word => { const last = lines[lines.length - 1]; if ((last + " " + word).trim().length > 23 && lines.length < 2) lines.push(word); else lines[lines.length - 1] = (last + " " + word).trim(); });
+    lines.slice(0, 2).forEach((line, i) => ctx.fillText(line, 540, 235 + i * 88, 940));
+    ctx.fillStyle = colors[2]; ctx.font = "36px Arial, sans-serif"; ctx.fillText((adTagline.trim() || "प्रत्येक क्षणाला खास बनवा").slice(0, 58), 540, 430, 900);
+    ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(170, 500, 740, 570);
+    ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 3; ctx.strokeRect(170, 500, 740, 570);
+    const drawBottom = () => {
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 44px Arial, sans-serif"; ctx.fillText("आजच अनुभव घ्या!", 540, 1170, 900);
+      ctx.fillStyle = colors[2]; ctx.font = "28px Arial, sans-serif"; ctx.fillText("गुणवत्ता • विश्वास • समाधान", 540, 1230, 900);
+    };
+    if (adPhoto) {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(690 / img.width, 520 / img.height);
+        const w = img.width * scale, h = img.height * scale;
+        ctx.drawImage(img, 540 - w / 2, 785 - h / 2, w, h);
+        drawBottom();
+      };
+      img.onerror = () => { ctx.fillStyle = "#fff"; ctx.font = "34px Arial"; ctx.fillText("उत्पादनाचा फोटो पुन्हा अपलोड करा", 540, 790); drawBottom(); };
+      img.src = adPhoto;
+    } else {
+      ctx.fillStyle = colors[2]; ctx.beginPath(); ctx.arc(540, 785, 150, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = colors[0]; ctx.font = "bold 120px Arial"; ctx.fillText("✦", 540, 830);
+      ctx.fillStyle = "#fff"; ctx.font = "32px Arial"; ctx.fillText("इथे उत्पादनाचा फोटो जोडा", 540, 1005);
+      drawBottom();
+    }
+  }, [adBrand, adHeadline, adTagline, adTheme, adPhoto]);
+
+  function downloadAdvertisement() {
+    const canvas = adCanvasRef.current;
+    if (!canvas) { setNotice("आधी जाहिरात तयार करा."); return; }
+    const link = document.createElement("a");
+    link.download = (adBrand.trim().replace(/[^a-z0-9अ-ह_-]+/gi, "-") || "brand") + "-advertisement.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+    setNotice("जाहिरात PNG इमेज डाउनलोड झाली.");
+  }
+
   function downloadFreeLogo() {
     if (!logoSvg) { setNotice("आधी लोगो तयार करा."); return; }
     const blob = new Blob([logoSvg], { type: "image/svg+xml;charset=utf-8" });
@@ -712,6 +789,21 @@ function App() {
             <button type="button" onClick={downloadFreeLogo} style={{ ...styles.button, width: "100%", marginTop: "8px" }}>⬇️ लोगो डाउनलोड करा (SVG)</button>
           </div>}
           <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "10px" }}>टीप: हा मोफत टेम्पलेट-आधारित लोगो जनरेटर आहे; फोटोसारख्या AI प्रतिमा किंवा प्रगत चित्रनिर्मिती नाही. SVG फाइल अनेक डिझाइन अॅपमध्ये उघडता येते.</p>
+        </section>
+
+        <section style={{ ...styles.panel, marginBottom: "24px" }}>
+          <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>📢 मोफत Advertisement Maker</h2>
+          <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 13px" }}>ब्रँडचे नाव, जाहिरात मजकूर आणि उत्पादनाचा फोटो जोडा. तयार पोस्टर PNG मध्ये डाउनलोड करा. ही सुविधा तुमच्या मोबाईलमध्येच चालते; API की किंवा पैसे लागत नाहीत.</p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))", gap: "10px" }}>
+            <label style={{ color: "#b8d4e8", fontSize: "12px" }}>ब्रँडचे नाव<input value={adBrand} onChange={e => setAdBrand(e.target.value)} maxLength={34} placeholder="उदा. सद्गुरू अगरबत्ती" style={fieldStyle} /></label>
+            <label style={{ color: "#b8d4e8", fontSize: "12px" }}>मुख्य जाहिरात मजकूर<input value={adHeadline} onChange={e => setAdHeadline(e.target.value)} maxLength={48} style={fieldStyle} /></label>
+            <label style={{ color: "#b8d4e8", fontSize: "12px" }}>छोटी ओळ<input value={adTagline} onChange={e => setAdTagline(e.target.value)} maxLength={58} style={fieldStyle} /></label>
+            <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पोस्टरचा रंग<select value={adTheme} onChange={e => setAdTheme(e.target.value)} style={fieldStyle}><option>केशरी</option><option>निळा</option><option>हिरवा</option><option>जांभळा</option><option>गुलाबी</option></select></label>
+          </div>
+          <label style={{ display: "block", color: "#b8d4e8", fontSize: "12px", marginTop: "10px" }}>उत्पादनाचा फोटो अपलोड करा (कमाल 8 MB)<input type="file" accept="image/*" onChange={handleAdPhoto} style={{ ...fieldStyle, padding: "8px" }} /></label>
+          <div style={{ marginTop: "14px", background: "#ffffff", borderRadius: "12px", padding: "8px" }}><canvas ref={adCanvasRef} width="1080" height="1350" aria-label="जाहिरात पोस्टर पूर्वदृश्य" style={{ display: "block", width: "100%", maxWidth: "540px", height: "auto", margin: "0 auto" }} /></div>
+          <button type="button" onClick={downloadAdvertisement} style={{ ...styles.button, width: "100%", marginTop: "10px" }}>⬇️ जाहिरात डाउनलोड करा (PNG)</button>
+          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "10px" }}>टीप: हा मोफत टेम्पलेट-आधारित पोस्टर जनरेटर आहे; Gemini सारखी नवीन AI चित्रनिर्मिती नाही. तुमचा उत्पादन फोटो आणि मजकूर वापरून जाहिरात तयार होते.</p>
         </section>
 
         <section style={{ marginBottom: "24px" }}>
