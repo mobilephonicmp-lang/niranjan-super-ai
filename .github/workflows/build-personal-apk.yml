@@ -3,10 +3,6 @@ name: Build Personal Android APK
 on:
   push:
     branches: [main]
-    paths:
-      - 'package.json'
-      - 'capacitor.config.json'
-      - '.github/workflows/build-personal-apk.yml'
   workflow_dispatch:
 
 permissions:
