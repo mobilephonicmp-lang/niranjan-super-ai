@@ -60,6 +60,15 @@ function App() {
   const purchaseTotal = purchaseRows.reduce((sum, row) => sum + Number(row.total || 0), 0);
   const salesGST = salesRows.reduce((sum, row) => sum + Number(row.gst || 0), 0);
   const purchaseGST = purchaseRows.reduce((sum, row) => sum + Number(row.gst || 0), 0);
+  const partyLedger = Object.values(transactions.reduce((groups, row) => {
+    const key = String(row.party || "").trim().toLocaleLowerCase();
+    if (!groups[key]) groups[key] = { name: String(row.party || "").trim(), sales: 0, purchases: 0, salesCount: 0, purchaseCount: 0, lastDate: row.date || "" };
+    if (row.type === "विक्री") { groups[key].sales += Number(row.total || 0); groups[key].salesCount += 1; }
+    if (row.type === "खरेदी") { groups[key].purchases += Number(row.total || 0); groups[key].purchaseCount += 1; }
+    if ((row.date || "") > groups[key].lastDate) groups[key].lastDate = row.date;
+    return groups;
+  }, {})).sort((a, b) => a.name.localeCompare(b.name, "mr"));
+
   function exportTransactions() {
     if (!transactions.length) {
       setNotice("डाउनलोड करण्यासाठी अजून नोंदी नाहीत.");
@@ -196,6 +205,25 @@ function App() {
           </div>
           <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>महत्त्वाचे: या पहिल्या टप्प्यात नोंदी फक्त याच मोबाईलच्या या ब्राउझरमध्ये साठवल्या जातात. ब्राउझरचा डेटा साफ केल्यास नोंदी नष्ट होऊ शकतात. क्लाउड बॅकअप, स्टॉक, पार्टी लेजर आणि GST रिपोर्ट पुढे जोडायचे आहेत.</p>
         </section>
+        <section style={{ ...styles.panel, marginBottom: "24px" }}>
+          <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>👥 ग्राहक आणि पुरवठादार खाते (Party Ledger)</h2>
+          <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 14px" }}>प्रत्येक पार्टीच्या नावानुसार विक्री आणि खरेदीचे एकत्रित व्यवहार येथे दिसतील.</p>
+          {partyLedger.length === 0 ? <p style={styles.muted}>खाते तयार होण्यासाठी आधी विक्री किंवा खरेदीची नोंद जतन करा.</p> : <div style={{ display: "grid", gap: "10px" }}>
+            {partyLedger.map(row => <div key={row.name.toLocaleLowerCase()} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "12px", padding: "13px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <strong style={{ fontSize: "15px" }}>{row.name}</strong>
+                <span style={{ color: "#8fb9d8", fontSize: "11px" }}>शेवटचा व्यवहार: {row.lastDate || "—"}</span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(110px,1fr))", gap: "8px", marginTop: "11px" }}>
+                <div><div style={{ ...styles.muted, fontSize: "11px" }}>विक्री ({row.salesCount})</div><strong>₹{row.sales.toFixed(2)}</strong></div>
+                <div><div style={{ ...styles.muted, fontSize: "11px" }}>खरेदी ({row.purchaseCount})</div><strong>₹{row.purchases.toFixed(2)}</strong></div>
+                <div><div style={{ ...styles.muted, fontSize: "11px" }}>विक्री − खरेदी</div><strong style={{ color: row.sales - row.purchases >= 0 ? "#83d9ad" : "#ffd18b" }}>₹{(row.sales - row.purchases).toFixed(2)}</strong></div>
+              </div>
+            </div>)}
+          </div>}
+          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>टीप: हे व्यवहारांचे एकत्रित खाते आहे. पैसे मिळाले / दिले यांची नोंद अद्याप नसल्यामुळे ही बाकी रक्कम नाही. एकाच नावाची विक्री-खरेदी एकत्र दाखवली जाते. डेटा या ब्राउझरमध्येच साठवला आहे.</p>
+        </section>
+
         <section style={{ marginBottom: "24px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: "10px", flexWrap: "wrap", marginBottom: "13px" }}>
             <div><h2 style={{ margin: "0 0 5px", fontSize: "21px" }}>तुमचे AI विभाग</h2><p style={{ ...styles.muted, margin: 0, fontSize: "13px" }}>कामानुसार विभाग निवडा.</p></div>
