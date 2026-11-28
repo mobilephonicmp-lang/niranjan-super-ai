@@ -1,113 +1,126 @@
-
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
+
+const agents = [
+  { icon: "🧾", name: "GST & Tax", desc: "GSTR-1, GSTR-3B आणि GST गणना", prompt: "माझ्या GST कामात मदत करा" },
+  { icon: "📦", name: "Sale-Purchase", desc: "खरेदी, विक्री आणि स्टॉक व्यवस्थापन", prompt: "माझा Sale-Purchase हिशोब तयार करा" },
+  { icon: "💬", name: "Letter Agent", desc: "मराठी सरकारी पत्रे व अर्ज", prompt: "मला मराठीत सरकारी पत्र तयार करायचे आहे" },
+  { icon: "📊", name: "Excel Agent", desc: "Excel, रिपोर्ट आणि Data Analysis", prompt: "माझ्या डेटावर Excel रिपोर्ट तयार करा" },
+  { icon: "📄", name: "PDF & Documents", desc: "PDF, Word आणि कागदपत्रे", prompt: "माझे कागदपत्र तयार करा" },
+  { icon: "📽️", name: "PPT Agent", desc: "प्रेझेंटेशन आणि स्लाइड्स", prompt: "माझे Presentation तयार करा" },
+  { icon: "🎨", name: "Design Agent", desc: "Logo, Brand आणि जाहिरात डिझाइन", prompt: "माझ्या व्यवसायासाठी डिझाइन तयार करा" },
+  { icon: "🎬", name: "Video Agent", desc: "व्हिडिओ आणि जाहिरात संकल्पना", prompt: "माझ्यासाठी जाहिरात व्हिडिओची योजना करा" },
+  { icon: "📱", name: "Social Media", desc: "Instagram पोस्ट आणि मार्केटिंग", prompt: "माझ्या व्यवसायासाठी Instagram पोस्ट तयार करा" },
+  { icon: "🌐", name: "Website Agent", desc: "वेबसाइट आणि वेब अॅप विकास", prompt: "माझ्यासाठी वेबसाइट तयार करा" },
+  { icon: "💻", name: "Coding Agent", desc: "Software आणि App Development", prompt: "माझ्या सॉफ्टवेअरमध्ये मदत करा" },
+  { icon: "🎵", name: "Music Agent", desc: "गाणी आणि संगीत निर्मिती", prompt: "माझ्यासाठी नवीन गाण्याची कल्पना तयार करा" },
+];
 
 function App() {
   const [message, setMessage] = useState("");
+  const [active, setActive] = useState("सर्व Agents");
+  const [notice, setNotice] = useState("");
+  const [language, setLanguage] = useState("मराठी");
 
-  const agents = [
-    ["🎵", "Music Agent", "गाणी तयार करा"],
-    ["📝", "Letter Agent", "सरकारी पत्रे लिहा"],
-    ["📊", "Excel Agent", "Excel आणि Data Analysis"],
-    ["📄", "PDF Agent", "PDF तयार करा"],
-    ["📽️", "PPT Agent", "Presentation तयार करा"],
-    ["🎬", "Video Agent", "Video Editing"],
-    ["🎨", "Design Agent", "Logo आणि Product Design"],
-    ["🌐", "Website Agent", "Website तयार करा"],
-    ["🎮", "Game Agent", "नवीन Game तयार करा"],
-    ["📱", "Instagram Agent", "Social Media Posts"],
-    ["🧾", "GST Agent", "GST Calculation"],
-    ["💻", "Coding Agent", "Software Development"]
-  ];
+  const visibleAgents = useMemo(() => {
+    if (active === "Business") return agents.filter(a => ["GST & Tax", "Sale-Purchase", "Excel Agent", "Letter Agent"].includes(a.name));
+    if (active === "Create") return agents.filter(a => !["GST & Tax", "Sale-Purchase"].includes(a.name));
+    return agents;
+  }, [active]);
+
+  function chooseAgent(agent) {
+    setMessage(agent.prompt);
+    setNotice(agent.name + " निवडला आहे. तुमची सूचना खाली पाठवा.");
+    document.getElementById("command-box")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function submitCommand(e) {
+    e.preventDefault();
+    if (!message.trim()) {
+      setNotice("कृपया आधी तुमचे काम लिहा.");
+      return;
+    }
+    setNotice("सूचना तयार आहे. प्रत्यक्ष AI उत्तरांसाठी पुढील टप्प्यात सुरक्षित AI API जोडणे आवश्यक आहे. सध्या कोणतीही सूचना बाहेरील सेवेकडे पाठवलेली नाही.");
+  }
+
+  const styles = {
+    page: { minHeight: "100vh", background: "radial-gradient(circle at 80% 0%, #153a5b 0, #08182a 38%, #06111f 100%)", color: "#f4f8ff", fontFamily: "Arial, sans-serif", padding: "18px", boxSizing: "border-box" },
+    wrap: { maxWidth: "1080px", margin: "0 auto" },
+    panel: { background: "rgba(17, 42, 67, .88)", border: "1px solid #254766", borderRadius: "18px", padding: "18px", boxShadow: "0 12px 32px rgba(0,0,0,.18)" },
+    muted: { color: "#a9bfd4" },
+    button: { border: 0, borderRadius: "11px", padding: "12px 16px", color: "white", background: "linear-gradient(135deg,#1689e8,#1765c4)", fontWeight: 700, fontSize: "15px", cursor: "pointer" }
+  };
 
   return (
-    <div style={{
-      minHeight: "100vh",
-      background: "#071426",
-      color: "white",
-      fontFamily: "Arial",
-      padding: "20px"
-    }}>
-      <header style={{textAlign:"center", padding:"25px 0"}}>
-        <div style={{fontSize:"42px"}}>🧠</div>
-        <h1 style={{color:"#42b7ff", margin:"8px 0"}}>
-          NIRANJAN SUPER AI
-        </h1>
-        <p>One App. All AI Agents.</p>
-        <p style={{color:"#9bb4ce"}}>
-          तुमचा Personal AI Assistant
-        </p>
-      </header>
-
-      <section style={{
-        background:"#122a45",
-        padding:"20px",
-        borderRadius:"16px",
-        marginBottom:"25px"
-      }}>
-        <h2>🤖 Master AI Manager</h2>
-        <p>तुम्हाला कोणते काम करायचे आहे?</p>
-        <textarea
-          value={message}
-          onChange={e => setMessage(e.target.value)}
-          placeholder="मराठीत तुमचे काम लिहा..."
-          style={{
-            width:"100%",
-            height:"90px",
-            padding:"12px",
-            boxSizing:"border-box",
-            borderRadius:"10px",
-            fontSize:"16px"
-          }}
-        />
-        <button
-          onClick={() => alert("तुमची सूचना: " + message)}
-          style={{
-            width:"100%",
-            padding:"14px",
-            marginTop:"12px",
-            background:"#1689e8",
-            color:"white",
-            border:0,
-            borderRadius:"10px",
-            fontSize:"16px"
-          }}
-        >
-          🚀 काम सुरू करा
-        </button>
-      </section>
-
-      <h2>⚡ माझे AI Agents</h2>
-
-      <div style={{
-        display:"grid",
-        gridTemplateColumns:"repeat(2, minmax(0, 1fr))",
-        gap:"12px"
-      }}>
-        {agents.map((agent, index) => (
-          <div key={index} style={{
-            background:"#122a45",
-            padding:"16px 10px",
-            borderRadius:"13px",
-            textAlign:"center"
-          }}>
-            <div style={{fontSize:"30px"}}>{agent[0]}</div>
-            <h3 style={{fontSize:"15px"}}>{agent[1]}</h3>
-            <p style={{fontSize:"12px", color:"#b4c8dd"}}>
-              {agent[2]}
-            </p>
+    <main style={styles.page}>
+      <div style={styles.wrap}>
+        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap", padding: "8px 2px 22px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <div style={{ width: "48px", height: "48px", borderRadius: "15px", display: "grid", placeItems: "center", background: "linear-gradient(135deg,#1c9cf0,#6558dc)", fontSize: "26px" }}>🧠</div>
+            <div><div style={{ color: "#58bdff", fontWeight: 800, letterSpacing: "1px", fontSize: "18px" }}>NIRANJAN SUPER AI</div><div style={{ ...styles.muted, fontSize: "12px", marginTop: "4px" }}>UNIFIED BUSINESS COMMAND CENTER</div></div>
           </div>
-        ))}
-      </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <span style={{ color: "#b8d4e8", fontSize: "12px" }}>भाषा</span>
+            <select value={language} onChange={e => setLanguage(e.target.value)} style={{ background: "#102c47", color: "white", border: "1px solid #315879", borderRadius: "9px", padding: "9px" }}>
+              <option>मराठी</option><option>English</option>
+            </select>
+          </div>
+        </header>
 
-      <footer style={{
-        textAlign:"center",
-        marginTop:"35px",
-        color:"#9bb4ce"
-      }}>
-        NIRANJAN SUPER AI © 2026
-      </footer>
-    </div>
+        <section style={{ ...styles.panel, padding: "clamp(18px, 4vw, 30px)", marginBottom: "18px", background: "linear-gradient(120deg,rgba(20,65,100,.96),rgba(19,39,70,.96))" }}>
+          <div style={{ color: "#73c9ff", fontSize: "12px", fontWeight: 800, letterSpacing: "1.5px" }}>YOUR AI WORKSPACE</div>
+          <h1 style={{ fontSize: "clamp(25px, 5vw, 38px)", margin: "10px 0 8px", lineHeight: 1.15 }}>तुमच्या व्यवसायासाठी एकच AI केंद्र.</h1>
+          <p style={{ ...styles.muted, margin: "0 0 20px", lineHeight: 1.6 }}>GST, Sale-Purchase, कागदपत्रे आणि तुमची सर्व डिजिटल कामे एका ठिकाणी व्यवस्थापित करा.</p>
+          <div style={{ display: "flex", gap: "9px", flexWrap: "wrap" }}>
+            <span style={{ background: "#0b2943", border: "1px solid #315a7b", borderRadius: "30px", padding: "7px 11px", fontSize: "12px" }}>✦ 12 AI विभाग</span>
+            <span style={{ background: "#0b2943", border: "1px solid #315a7b", borderRadius: "30px", padding: "7px 11px", fontSize: "12px" }}>✦ मराठी सपोर्ट</span>
+            <span style={{ background: "#0b2943", border: "1px solid #315a7b", borderRadius: "30px", padding: "7px 11px", fontSize: "12px" }}>✦ एकत्रित डॅशबोर्ड</span>
+          </div>
+        </section>
+
+        <section id="command-box" style={{ ...styles.panel, marginBottom: "24px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+            <div><h2 style={{ margin: "0 0 5px", fontSize: "20px" }}>💬 Master AI Assistant</h2><div style={{ ...styles.muted, fontSize: "13px" }}>तुमचे काम साध्या भाषेत लिहा किंवा खालील Agent निवडा.</div></div>
+            <span style={{ color: "#ffd78a", background: "#49391d", borderRadius: "20px", padding: "6px 10px", fontSize: "11px" }}>AI जोडणी बाकी</span>
+          </div>
+          <form onSubmit={submitCommand}>
+            <textarea value={message} onChange={e => setMessage(e.target.value)} placeholder="उदा. ऑक्टोबर महिन्याचा GST हिशोब तयार करायचा आहे..." rows={4} style={{ width: "100%", boxSizing: "border-box", marginTop: "16px", padding: "14px", borderRadius: "12px", border: "1px solid #315879", background: "#071b2e", color: "white", fontSize: "15px", resize: "vertical", outline: "none" }} />
+            <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", marginTop: "11px" }}>
+              <button type="submit" style={styles.button}>➤ काम सुरू करा</button>
+              <button type="button" onClick={() => { setMessage(""); setNotice(""); }} style={{ ...styles.button, background: "#25435e" }}>Clear</button>
+            </div>
+          </form>
+          {notice && <div role="status" style={{ marginTop: "12px", padding: "11px 13px", borderRadius: "10px", background: "#0a263d", border: "1px solid #315879", color: "#c5e5ff", fontSize: "13px", lineHeight: 1.5 }}>{notice}</div>}
+        </section>
+
+        <section style={{ marginBottom: "24px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: "10px", flexWrap: "wrap", marginBottom: "13px" }}>
+            <div><h2 style={{ margin: "0 0 5px", fontSize: "21px" }}>तुमचे AI विभाग</h2><p style={{ ...styles.muted, margin: 0, fontSize: "13px" }}>कामानुसार विभाग निवडा.</p></div>
+          </div>
+          <nav style={{ display: "flex", gap: "8px", overflowX: "auto", paddingBottom: "12px" }}>
+            {["सर्व Agents", "Business", "Create"].map(tab => <button key={tab} onClick={() => setActive(tab)} style={{ whiteSpace: "nowrap", border: "1px solid " + (active === tab ? "#55baff" : "#294965"), background: active === tab ? "#155b91" : "#10263c", color: "white", padding: "9px 14px", borderRadius: "24px", cursor: "pointer" }}>{tab === "Business" ? "🏢 Business" : tab === "Create" ? "✨ Creative" : "▦ सर्व Agents"}</button>)}
+          </nav>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(145px,1fr))", gap: "12px" }}>
+            {visibleAgents.map(agent => <button key={agent.name} onClick={() => chooseAgent(agent)} style={{ textAlign: "left", minHeight: "142px", padding: "15px", borderRadius: "15px", border: "1px solid #254766", background: "linear-gradient(145deg,#122e49,#0d2238)", color: "white", cursor: "pointer" }}>
+              <div style={{ fontSize: "28px", marginBottom: "9px" }}>{agent.icon}</div>
+              <div style={{ fontWeight: 750, fontSize: "14px", marginBottom: "6px" }}>{agent.name}</div>
+              <div style={{ color: "#a9bfd4", fontSize: "12px", lineHeight: 1.45 }}>{agent.desc}</div>
+              <div style={{ color: "#63bdff", fontSize: "11px", marginTop: "11px" }}>निवडा →</div>
+            </button>)}
+          </div>
+        </section>
+
+        <section style={{ ...styles.panel, marginBottom: "20px" }}>
+          <h2 style={{ margin: "0 0 8px", fontSize: "19px" }}>📈 Business Overview</h2>
+          <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 14px" }}>तुमचा व्यवसाय डेटा जोडल्यावर येथे विक्री, खरेदी, स्टॉक आणि GST ची माहिती दिसेल.</p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: "10px" }}>
+            {["एकूण विक्री", "एकूण खरेदी", "स्टॉक", "GST देय"].map(label => <div key={label} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "12px", padding: "13px" }}><div style={{ color: "#a9bfd4", fontSize: "12px" }}>{label}</div><div style={{ fontSize: "18px", fontWeight: 700, marginTop: "8px" }}>—</div><div style={{ color: "#7898b4", fontSize: "10px", marginTop: "4px" }}>डेटा जोडलेला नाही</div></div>)}
+          </div>
+        </section>
+
+        <footer style={{ textAlign: "center", color: "#7898b4", fontSize: "11px", padding: "12px 0 22px" }}>NIRANJAN SUPER AI © 2026 · तुमचे काम, एकाच ठिकाणी</footer>
+      </div>
+    </main>
   );
 }
 
