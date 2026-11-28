@@ -49,12 +49,23 @@ function App() {
   const [contactGstin, setContactGstin] = useState("");
   const [contacts, setContacts] = useState(() => { try { return JSON.parse(localStorage.getItem("niranjan_contacts") || "[]"); } catch { return []; } });
   useEffect(() => { localStorage.setItem("niranjan_contacts", JSON.stringify(contacts)); }, [contacts]);
+  const [openingStocks, setOpeningStocks] = useState(() => { try { return JSON.parse(localStorage.getItem("niranjan_opening_stock") || "[]"); } catch { return []; } });
+  useEffect(() => { localStorage.setItem("niranjan_opening_stock", JSON.stringify(openingStocks)); }, [openingStocks]);
+  const [openingItem, setOpeningItem] = useState("");
+  const [openingQuantity, setOpeningQuantity] = useState("0");
+  const [openingUnit, setOpeningUnit] = useState("नग");
+  const [openingHsn, setOpeningHsn] = useState("");
   const [party, setParty] = useState("");
   const [invoice, setInvoice] = useState("");
   const [item, setItem] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [rate, setRate] = useState("");
   const [gstRate, setGstRate] = useState("18");
+  const [hsnCode, setHsnCode] = useState("");
+  const [unitName, setUnitName] = useState("नग");
+  const [partyGSTIN, setPartyGSTIN] = useState("");
+  const [placeOfSupply, setPlaceOfSupply] = useState("");
+  const [taxType, setTaxType] = useState("CGST+SGST");
   const [entryDate, setEntryDate] = useState(new Date().toISOString().slice(0, 10));
   const [paymentParty, setPaymentParty] = useState("");
   const [paymentType, setPaymentType] = useState("ग्राहकाकडून मिळाले");
@@ -82,9 +93,9 @@ function App() {
       setNotice("कृपया पार्टीचे नाव, वस्तू, प्रमाण आणि दर योग्य भरा.");
       return;
     }
-    const record = { id: Date.now(), type: entryType, party: party.trim(), invoice: invoice.trim(), item: item.trim(), quantity: Number(quantity), rate: Number(rate), gstRate: Number(gstRate) || 0, taxable: taxableAmount, gst: gstAmount, total: grandTotal, date: entryDate };
+    const record = { id: Date.now(), type: entryType, party: party.trim(), invoice: invoice.trim(), partyGSTIN: partyGSTIN.trim().toUpperCase(), placeOfSupply: placeOfSupply.trim(), taxType, item: item.trim(), hsn: hsnCode.trim(), unit: unitName, quantity: Number(quantity), rate: Number(rate), gstRate: Number(gstRate) || 0, taxable: taxableAmount, gst: gstAmount, cgst: taxType === "CGST+SGST" ? gstAmount / 2 : 0, sgst: taxType === "CGST+SGST" ? gstAmount / 2 : 0, igst: taxType === "IGST" ? gstAmount : 0, total: grandTotal, date: entryDate };
     setTransactions(prev => [record, ...prev]);
-    setParty(""); setInvoice(""); setItem(""); setQuantity("1"); setRate("");
+    setParty(""); setInvoice(""); setPartyGSTIN(""); setPlaceOfSupply(""); setHsnCode(""); setItem(""); setQuantity("1"); setRate("");
     setNotice("नोंद जतन झाली. डेटा सध्या याच ब्राउझरमध्ये साठवला आहे.");
   }
   function deleteTransaction(id) {
@@ -150,6 +161,9 @@ function App() {
   const monthPurchaseTaxable = monthPurchases.reduce((sum, row) => sum + Number(row.taxable || 0), 0);
   const monthSalesGST = monthSales.reduce((sum, row) => sum + Number(row.gst || 0), 0);
   const monthPurchaseGST = monthPurchases.reduce((sum, row) => sum + Number(row.gst || 0), 0);
+  const splitGST = rows => rows.reduce((sum, row) => ({ cgst: sum.cgst + (row.taxType === "CGST+SGST" ? Number(row.gst || 0) / 2 : 0), sgst: sum.sgst + (row.taxType === "CGST+SGST" ? Number(row.gst || 0) / 2 : 0), igst: sum.igst + (row.taxType === "IGST" ? Number(row.gst || 0) : 0), unclassified: sum.unclassified + (!row.taxType ? Number(row.gst || 0) : 0) }), { cgst: 0, sgst: 0, igst: 0, unclassified: 0 });
+  const monthSalesGSTSplit = splitGST(monthSales);
+  const monthPurchaseGSTSplit = splitGST(monthPurchases);
   const monthExpenseRows = expenses.filter(row => String(row.date || "").slice(0, 7) === reportMonth);
   const monthExpenseTotal = monthExpenseRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
   const monthProfitEstimate = monthSalesTaxable - monthPurchaseTaxable - monthExpenseTotal;
@@ -169,7 +183,7 @@ function App() {
     if (window.confirm("हा खर्च हटवायचा आहे का?")) setExpenses(prev => prev.filter(row => row.id !== id));
   }
   function exportFullBackup() {
-    const backup = { app: "NIRANJAN SUPER AI", version: 2, exportedAt: new Date().toISOString(), transactions, payments, expenses, accounts, contacts };
+    const backup = { app: "NIRANJAN SUPER AI", version: 3, exportedAt: new Date().toISOString(), transactions, payments, expenses, accounts, contacts, openingStocks };
     const blob = new Blob(["\uFEFF" + JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -182,7 +196,7 @@ function App() {
     if (!file) return;
     try {
       const backup = JSON.parse((await file.text()).replace(/^\uFEFF/, ""));
-      if (backup?.app !== "NIRANJAN SUPER AI" || !Array.isArray(backup.transactions) || !Array.isArray(backup.payments) || !Array.isArray(backup.expenses) || (backup.accounts !== undefined && !Array.isArray(backup.accounts)) || (backup.contacts !== undefined && !Array.isArray(backup.contacts))) {
+      if (backup?.app !== "NIRANJAN SUPER AI" || !Array.isArray(backup.transactions) || !Array.isArray(backup.payments) || !Array.isArray(backup.expenses) || (backup.accounts !== undefined && !Array.isArray(backup.accounts)) || (backup.contacts !== undefined && !Array.isArray(backup.contacts)) || (backup.openingStocks !== undefined && !Array.isArray(backup.openingStocks))) {
         throw new Error("ही NIRANJAN SUPER AI ची योग्य बॅकअप फाइल नाही.");
       }
       if (!window.confirm("बॅकअपमधील नोंदी सध्याच्या नोंदींच्या जागी आणायच्या आहेत का? आधीचा डेटा बदलला जाईल.")) return;
@@ -191,7 +205,8 @@ function App() {
       setExpenses(backup.expenses);
       setAccounts(backup.accounts || []);
       setContacts(backup.contacts || []);
-      setNotice("बॅकअपमधील विक्री, खरेदी, पेमेंट, खर्च, बँक खाती आणि पार्टी माहिती परत आणली.");
+      setOpeningStocks(backup.openingStocks || []);
+      setNotice("बॅकअपमधील विक्री, खरेदी, पेमेंट, खर्च, खाती, पार्टी आणि सुरुवातीचा स्टॉक परत आणला.");
     } catch (error) {
       setNotice(error.message || "बॅकअप फाइल वाचता आली नाही.");
     } finally {
@@ -255,12 +270,32 @@ function App() {
   const stockLedger = Object.values(transactions.reduce((groups, row) => {
     const key = String(row.item || "").trim().toLocaleLowerCase();
     if (!key) return groups;
-    if (!groups[key]) groups[key] = { item: String(row.item).trim(), purchased: 0, sold: 0 };
+    if (!groups[key]) groups[key] = { item: String(row.item).trim(), hsn: row.hsn || "", unit: row.unit || "नग", opening: 0, purchased: 0, sold: 0 };
     if (row.type === "खरेदी") groups[key].purchased += Number(row.quantity || 0);
     if (row.type === "विक्री") groups[key].sold += Number(row.quantity || 0);
     return groups;
-  }, {})).map(row => ({ ...row, stock: row.purchased - row.sold }))
+  }, openingStocks.reduce((groups, row) => {
+    const key = String(row.item || "").trim().toLocaleLowerCase();
+    if (!key) return groups;
+    groups[key] = { item: String(row.item).trim(), hsn: row.hsn || "", unit: row.unit || "नग", opening: Number(row.quantity || 0), purchased: 0, sold: 0 };
+    return groups;
+  }, {}))).map(row => ({ ...row, stock: Number(row.opening || 0) + row.purchased - row.sold }))
     .sort((a, b) => a.item.localeCompare(b.item, "mr"));
+
+  function saveOpeningStock(e) {
+    e.preventDefault();
+    if (!openingItem.trim() || !Number.isFinite(Number(openingQuantity)) || Number(openingQuantity) < 0) {
+      setNotice("वस्तूचे नाव आणि शून्य किंवा त्यापेक्षा जास्त सुरुवातीचे प्रमाण भरा.");
+      return;
+    }
+    const key = openingItem.trim().toLocaleLowerCase();
+    setOpeningStocks(prev => [...prev.filter(row => String(row.item).trim().toLocaleLowerCase() !== key), { id: Date.now(), item: openingItem.trim(), quantity: Number(openingQuantity), unit: openingUnit, hsn: openingHsn.trim() }]);
+    setOpeningItem(""); setOpeningQuantity("0"); setOpeningHsn("");
+    setNotice("सुरुवातीचा स्टॉक जतन झाला.");
+  }
+  function deleteOpeningStock(id) {
+    if (window.confirm("ही सुरुवातीच्या स्टॉकची नोंद हटवायची आहे का?")) setOpeningStocks(prev => prev.filter(row => row.id !== id));
+  }
 
   function exportMonthlyReport() {
     const rows = [
@@ -271,6 +306,8 @@ function App() {
       ["नफा / तोटा अंदाज", monthProfitEstimate],
       ["विक्री GST", monthSalesGST],
       ["खरेदी GST", monthPurchaseGST],
+      ["विक्री CGST", monthSalesGSTSplit.cgst], ["विक्री SGST", monthSalesGSTSplit.sgst], ["विक्री IGST", monthSalesGSTSplit.igst], ["विभागणी नसलेला जुना विक्री GST", monthSalesGSTSplit.unclassified],
+      ["खरेदी CGST", monthPurchaseGSTSplit.cgst], ["खरेदी SGST", monthPurchaseGSTSplit.sgst], ["खरेदी IGST", monthPurchaseGSTSplit.igst], ["विभागणी नसलेला जुना खरेदी GST", monthPurchaseGSTSplit.unclassified],
       ["GST फरक (अंदाजे)", monthSalesGST - monthPurchaseGST]
     ];
     const csv = rows.map(line => line.map(value => '"' + String(value ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
@@ -435,12 +472,17 @@ function App() {
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>बिल क्रमांक<input value={invoice} onChange={e => setInvoice(e.target.value)} placeholder="ऐच्छिक" style={fieldStyle} /></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>दिनांक<input required type="date" value={entryDate} onChange={e => setEntryDate(e.target.value)} style={fieldStyle} /></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>वस्तू / सेवा<input required value={item} onChange={e => setItem(e.target.value)} placeholder="वस्तूचे नाव" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>HSN / SAC<input value={hsnCode} onChange={e => setHsnCode(e.target.value)} placeholder="ऐच्छिक कोड" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>ग्राहक / पुरवठादार GSTIN<input value={partyGSTIN} onChange={e => setPartyGSTIN(e.target.value)} placeholder="ऐच्छिक" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>पुरवठ्याचे राज्य<input value={placeOfSupply} onChange={e => setPlaceOfSupply(e.target.value)} placeholder="उदा. Maharashtra" style={fieldStyle} /></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>प्रमाण<input required type="number" min="0.001" step="0.001" value={quantity} onChange={e => setQuantity(e.target.value)} style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>युनिट<select value={unitName} onChange={e => setUnitName(e.target.value)} style={fieldStyle}><option>नग</option><option>किलो</option><option>ग्रॅम</option><option>लिटर</option><option>मीटर</option><option>डझन</option><option>बॉक्स</option><option>सेवा</option><option>इतर</option></select></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>दर (₹)<input required type="number" min="0" step="0.01" value={rate} onChange={e => setRate(e.target.value)} placeholder="उदा. 100" style={fieldStyle} /></label>
               <label style={{ color: "#b8d4e8", fontSize: "12px" }}>GST दर<select value={gstRate} onChange={e => setGstRate(e.target.value)} style={fieldStyle}><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>GST विभागणी<select value={taxType} onChange={e => setTaxType(e.target.value)} style={fieldStyle}><option value="CGST+SGST">CGST + SGST</option><option value="IGST">IGST</option></select></label>
             </div>
             <div style={{ background: "#081f34", border: "1px solid #315879", borderRadius: "12px", padding: "13px", marginTop: "13px", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
-              <span>करपात्र: ₹{taxableAmount.toFixed(2)}</span><span>GST: ₹{gstAmount.toFixed(2)}</span><strong>एकूण: ₹{grandTotal.toFixed(2)}</strong>
+              <span>करपात्र: ₹{taxableAmount.toFixed(2)}</span><span>GST: ₹{gstAmount.toFixed(2)}</span><span>{taxType === "IGST" ? "IGST" : "CGST + SGST"}: ₹{gstAmount.toFixed(2)}</span><strong>एकूण: ₹{grandTotal.toFixed(2)}</strong>
             </div>
             <button type="submit" style={{ ...styles.button, marginTop: "12px", width: "100%" }}>＋ नोंद जतन करा</button>
           </form>
@@ -546,12 +588,22 @@ function App() {
         </section>
 
         <section style={{ ...styles.panel, marginBottom: "24px" }}>
-          <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>📦 स्टॉक सारांश</h2>
-          <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 12px" }}>जतन केलेल्या खरेदी व विक्री नोंदींवरून वस्तूनुसार उपलब्ध प्रमाणाचा प्राथमिक अंदाज.</p>
+          <h2 style={{ margin: "0 0 6px", fontSize: "20px" }}>📦 सुरुवातीचा स्टॉक आणि स्टॉक सारांश</h2>
+          <p style={{ ...styles.muted, fontSize: "13px", lineHeight: 1.6, margin: "0 0 12px" }}>प्रत्येक वस्तूचा सुरुवातीचा साठा भरा. त्यानंतर खरेदी वाढवेल आणि विक्री कमी करेल.</p>
+          <form onSubmit={saveOpeningStock}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: "9px" }}>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>वस्तूचे नाव<input required value={openingItem} onChange={e => setOpeningItem(e.target.value)} placeholder="उदा. साखर" style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>सुरुवातीचे प्रमाण<input required type="number" min="0" step="0.001" value={openingQuantity} onChange={e => setOpeningQuantity(e.target.value)} style={fieldStyle} /></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>युनिट<select value={openingUnit} onChange={e => setOpeningUnit(e.target.value)} style={fieldStyle}><option>नग</option><option>किलो</option><option>ग्रॅम</option><option>लिटर</option><option>मीटर</option><option>डझन</option><option>बॉक्स</option><option>सेवा</option><option>इतर</option></select></label>
+              <label style={{ color: "#b8d4e8", fontSize: "12px" }}>HSN / SAC<input value={openingHsn} onChange={e => setOpeningHsn(e.target.value)} placeholder="ऐच्छिक" style={fieldStyle} /></label>
+            </div>
+            <button type="submit" style={{ ...styles.button, width: "100%", marginTop: "10px" }}>＋ सुरुवातीचा स्टॉक जतन करा</button>
+          </form>
+          {openingStocks.length > 0 && <div style={{ marginTop: "10px" }}>{openingStocks.map(row => <div key={row.id} style={{ ...styles.muted, fontSize: "11px", marginTop: "4px" }}>{row.item}: {row.quantity} {row.unit} <button type="button" onClick={() => deleteOpeningStock(row.id)} style={{ background: "#482b34", color: "#ffd8dc", border: "1px solid #74454b", borderRadius: "6px", padding: "3px 7px" }}>हटवा</button></div>)}</div>}
           {stockLedger.length === 0 ? <p style={styles.muted}>स्टॉक पाहण्यासाठी आधी खरेदी / विक्री नोंदी जतन करा.</p> : <div style={{ display: "grid", gap: "8px" }}>
-            {stockLedger.map(row => <div key={row.item.toLocaleLowerCase()} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "10px", padding: "11px", display: "flex", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}><div><strong>{row.item}</strong><div style={{ ...styles.muted, fontSize: "11px" }}>खरेदी {row.purchased} · विक्री {row.sold}</div></div><strong style={{ color: row.stock < 0 ? "#ffb2a9" : "#83d9ad" }}>शिल्लक: {row.stock}</strong></div>)}
+            {stockLedger.map(row => <div key={row.item.toLocaleLowerCase()} style={{ background: "#0a2035", border: "1px solid #244562", borderRadius: "10px", padding: "11px", display: "flex", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}><div><strong>{row.item}</strong><div style={{ ...styles.muted, fontSize: "11px" }}>सुरुवात {row.opening} · खरेदी {row.purchased} · विक्री {row.sold} · युनिट {row.unit}{row.hsn ? " · HSN " + row.hsn : ""}</div></div><strong style={{ color: row.stock < 0 ? "#ffb2a9" : "#83d9ad" }}>शिल्लक: {row.stock} {row.unit}</strong></div>)}
           </div>}
-          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "10px" }}>टीप: हा खरेदी-विक्री नोंदींवर आधारित साधा प्रमाण हिशोब आहे. सुरुवातीचा स्टॉक, युनिट, तुटफूट, परतावा आणि गोदामनिहाय स्टॉक यात नाही.</p>
+          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "10px" }}>टीप: सुरुवातीचा स्टॉक + खरेदी − विक्री असा प्राथमिक प्रमाण हिशोब आहे. तुटफूट, परतावा, वेगवेगळी युनिट रूपांतरे आणि गोदामनिहाय स्टॉक यात नाही. समान वस्तूचे नाव व युनिट सातत्याने वापरा.</p>
         </section>
 
         <section style={{ ...styles.panel, marginBottom: "24px" }}>
@@ -603,12 +655,19 @@ function App() {
                 ["महिन्याची खरेदी", monthPurchaseTaxable, monthPurchases.length + " नोंदी"],
                 ["विक्री GST", monthSalesGST, "नोंदींमधील GST"],
                 ["खरेदी GST", monthPurchaseGST, "नोंदींमधील GST"],
+                ["विक्री CGST", monthSalesGSTSplit.cgst, "विक्री नोंदी"],
+                ["विक्री SGST", monthSalesGSTSplit.sgst, "विक्री नोंदी"],
+                ["विक्री IGST", monthSalesGSTSplit.igst, "विक्री नोंदी"],
+                ["खरेदी CGST", monthPurchaseGSTSplit.cgst, "खरेदी नोंदी"],
+                ["खरेदी SGST", monthPurchaseGSTSplit.sgst, "खरेदी नोंदी"],
+                ["खरेदी IGST", monthPurchaseGSTSplit.igst, "खरेदी नोंदी"],
+                ["GST विभागणी बाकी", monthSalesGSTSplit.unclassified + monthPurchaseGSTSplit.unclassified, "जुन्या नोंदींमध्ये प्रकार नव्हता"],
                 ["GST फरक (अंदाजे)", monthSalesGST - monthPurchaseGST, "इनपुट/आउटपुट तपासणी आवश्यक"],
                 ["इतर खर्च", monthExpenseTotal, monthExpenseRows.length + " नोंदी"],
                 ["नफा अंदाज (करापूर्वी)", monthProfitEstimate, "विक्री − खरेदी − इतर खर्च"]
               ].map(([label, amount, detail]) => <div key={label} style={{ background: "#102b45", border: "1px solid #294965", borderRadius: "10px", padding: "11px" }}><div style={{ color: "#a9bfd4", fontSize: "11px" }}>{label}</div><div style={{ fontSize: "16px", fontWeight: 750, marginTop: "7px" }}>₹{Number(amount).toFixed(2)}</div><div style={{ color: "#7898b4", fontSize: "10px", marginTop: "4px" }}>{detail}</div></div>)}
             </div>
-            <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, margin: "12px 0 0" }}>टीप: हा प्राथमिक अंदाज आहे. नोंदवलेले इतर खर्च वजा केले आहेत; मात्र स्टॉकमधील बदल, घसारा, व्याज, इतर कर व लेखापरीक्षण समाविष्ट नाही. GST फरक अधिकृत करदेयक नाही.</p>
+            <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, margin: "12px 0 0" }}>टीप: हा प्राथमिक अंदाज आहे. CGST/SGST किंवा IGST प्रकार व्यवहार नोंदवताना तुम्ही निवडता; राज्य व Place of Supply तपासूनच निवडा. जुन्या नोंदींची विभागणी उपलब्ध नाही. हा अधिकृत GSTR-1 / GSTR-3B रिपोर्ट किंवा करदेयक नाही.</p>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: "10px" }}>
             {[
@@ -627,7 +686,7 @@ function App() {
           <label style={{ display: "block", marginTop: "10px", color: "#b8d4e8", fontSize: "12px" }}>बॅकअपमधून डेटा परत आणा
             <input type="file" accept=".json,application/json" onChange={importFullBackup} style={{ ...fieldStyle, padding: "8px" }} />
           </label>
-          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>महत्त्वाचे: हा नोंदींवर आधारित प्राथमिक सारांश आहे; अधिकृत GST रिटर्न किंवा करदेयक गणना नाही. CGST/SGST/IGST, ठिकाणानुसार कर, सवलती आणि इतर नियम अद्याप समाविष्ट नाहीत. डेटा सध्या फक्त या ब्राउझरमध्ये आहे.</p>
+          <p style={{ ...styles.muted, fontSize: "11px", lineHeight: 1.5, marginTop: "12px" }}>महत्त्वाचे: हा नोंदींवर आधारित प्राथमिक सारांश आहे; अधिकृत GST रिटर्न किंवा करदेयक गणना नाही. CGST/SGST/IGST विभागणीसाठी व्यवहारातील निवड व Place of Supply योग्य असणे आवश्यक आहे. HSN/SAC आणि इतर नियम स्वतंत्रपणे तपासा. डेटा सध्या फक्त या ब्राउझरमध्ये आहे.</p>
         </section>
 
         <footer style={{ textAlign: "center", color: "#7898b4", fontSize: "11px", padding: "12px 0 22px" }}>NIRANJAN SUPER AI © 2026 · तुमचे काम, एकाच ठिकाणी</footer>
